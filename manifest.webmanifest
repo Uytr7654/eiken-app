@@ -1,6 +1,6 @@
 {
-  "name": "英検準2級プラス 学習アプリ",
-  "short_name": "英検準2+",
+  "name": "英検準2級プラス 単語",
+  "short_name": "英検準2+単語",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

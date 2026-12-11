@@ -7,70 +7,142 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="英検準2+">
-  <title>英検準2級プラス 学習アプリ</title>
+  <meta name="apple-mobile-web-app-title" content="英検準2+単語">
+  <title>英検準2級プラス 単語</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1 id="title">単語クイズ</h1>
-  </header>
 
-  <!-- 読み上げバー（速度変更・もう一回） -->
-  <div class="speechbar" id="speechbar">
-    <label class="rate">
-      <span>🐢</span>
-      <input type="range" id="rate" min="0.5" max="1.5" step="0.1" aria-label="読み上げ速度">
-      <span>🐇</span>
-      <output id="rateOut">1.0x</output>
+<!-- ===== 最初の画面 ===== -->
+<section id="scr-home" class="screen">
+  <h1 class="home-title">英検準2級プラス<br>単語</h1>
+  <p class="center muted" id="homeInfo"></p>
+  <button type="button" class="btn primary huge" id="startBtn">▶ スタート</button>
+  <p class="center small muted" id="resumeInfo"></p>
+  <div class="grid2">
+    <button type="button" class="btn" data-go="list">📋 単語一覧</button>
+    <button type="button" class="btn" data-go="review">🔁 復習</button>
+    <button type="button" class="btn" data-go="stats">📊 成果</button>
+    <button type="button" class="btn" data-go="data">💾 データ</button>
+  </div>
+</section>
+
+<!-- ===== 学習画面 ===== -->
+<section id="scr-study" class="screen" hidden>
+  <div class="study-top">
+    <button type="button" class="btn small" id="studyHome">🏠</button>
+    <span id="studyPos" class="small muted"></span>
+    <label class="small">速度
+      <select id="rateSel"></select>
     </label>
-    <button type="button" id="againBtn" class="chip">🔁 もう一回</button>
-    <button type="button" id="stopBtn" class="chip" aria-label="読み上げ停止">⏹</button>
   </div>
 
-  <main>
-    <section id="view-quiz" class="view"></section>
-    <section id="view-reading" class="view" hidden></section>
-    <section id="view-words" class="view" hidden></section>
-    <section id="view-settings" class="view" hidden></section>
-  </main>
+  <div class="word-area">
+    <div class="no" id="wNo"></div>
+    <div class="word" id="wWord" lang="en"></div>
+    <div class="ipa" id="wIpa"></div>
+    <div class="warns" id="wWarn"></div>
+    <button type="button" class="ex-toggle" id="exToggle">▶例文</button>
+    <div class="ex-en" id="exEn" lang="en" hidden></div>
+  </div>
 
-  <nav class="tabbar">
-    <button type="button" data-view="quiz"><span class="ti">📝</span>クイズ</button>
-    <button type="button" data-view="reading"><span class="ti">📖</span>長文</button>
-    <button type="button" data-view="words"><span class="ti">📚</span>単語帳</button>
-    <button type="button" data-view="settings"><span class="ti">⚙️</span>設定</button>
-  </nav>
+  <div class="countdown" id="countdown"></div>
 
-  <!-- 単語の修正ダイアログ -->
-  <dialog id="editDialog">
-    <form id="editForm">
-      <h2 id="editTitle">単語を修正</h2>
-      <label>英単語
-        <input name="en" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-      </label>
-      <label>意味
-        <input name="ja" required autocomplete="off">
-      </label>
-      <label>例文（任意）
-        <textarea name="ex" rows="2" autocapitalize="off" spellcheck="false"></textarea>
-      </label>
-      <label class="check"><input type="checkbox" name="resetStats"> この単語の成績（正解・不正解の回数）をリセット</label>
-      <div class="dlg-actions">
-        <button type="button" class="btn danger" id="editDelete">削除</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn" id="editCancel">キャンセル</button>
-        <button type="submit" class="btn primary">保存</button>
-      </div>
-    </form>
-  </dialog>
+  <div class="reveal" id="reveal" hidden>
+    <div class="meaning" id="rMeaning"></div>
+    <ul class="details" id="rDetails"></ul>
+    <div class="example">
+      <div lang="en" id="rExEn"></div>
+      <div class="muted" id="rExJa"></div>
+    </div>
+  </div>
 
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="controls">
+    <button type="button" class="cb mark o" data-act="o" aria-label="〇 覚えた">〇</button>
+    <button type="button" class="cb mark t" data-act="t" aria-label="△ あいまい">△</button>
+    <button type="button" class="cb mark x" data-act="x" aria-label="× 覚えていない">×</button>
+    <button type="button" class="cb" data-act="repeat" aria-label="繰り返し">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" stroke="none"/></marker></defs>
+        <!-- 6時の位置から時計回りに一周する矢印 -->
+        <path d="M12 20 A8 8 0 1 1 15.4 19.25" marker-end="url(#ah)"/>
+      </svg>
+    </button>
+    <button type="button" class="cb" data-act="prev" aria-label="前の単語">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="4" y="5" width="2.6" height="14"/><path d="M20 5 L8 12 L20 19 z"/></svg>
+    </button>
+    <button type="button" class="cb" data-act="pause" aria-label="カウントダウン停止">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+    </button>
+    <button type="button" class="cb" data-act="show" aria-label="意味をすぐ表示">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M4 5 L16 12 L4 19 z"/><rect x="17.4" y="5" width="2.6" height="14"/></svg>
+    </button>
+  </div>
+</section>
 
-  <script src="passages.js"></script>
-  <script src="app.js"></script>
+<!-- ===== 単語一覧 ===== -->
+<section id="scr-list" class="screen" hidden>
+  <div class="head"><button type="button" class="btn small" data-go="home">← ホーム</button><h2>単語一覧</h2></div>
+  <div class="tabs" id="listTabs"></div>
+  <p class="small muted">タップするとその単語から学習を始めます。</p>
+  <ul class="wlist" id="listBody"></ul>
+</section>
+
+<!-- ===== 復習 ===== -->
+<section id="scr-review" class="screen" hidden>
+  <div class="head"><button type="button" class="btn small" data-go="home">← ホーム</button><h2>復習</h2></div>
+  <h3>出題する単語</h3>
+  <div class="seg" id="revType">
+    <button type="button" data-val="x">×だけ</button>
+    <button type="button" data-val="t">△だけ</button>
+    <button type="button" data-val="xt">×と△</button>
+  </div>
+  <h3>範囲</h3>
+  <div class="blocks" id="revBlocks"></div>
+</section>
+
+<!-- ===== 成果 ===== -->
+<section id="scr-stats" class="screen" hidden>
+  <div class="head"><button type="button" class="btn small" data-go="home">← ホーム</button><h2>成果</h2></div>
+  <div class="tiles">
+    <div class="tile"><div class="small muted">今日</div><div class="big-num" id="stToday">0</div><div class="small muted">語</div></div>
+    <div class="tile"><div class="small muted" id="stWeekLabel">今週</div><div class="big-num" id="stWeek">0</div><div class="small muted">語</div></div>
+  </div>
+  <h3>日ごとの学習数（直近14日）</h3>
+  <p class="small muted" id="chartTip">棒をタップすると数が見られます</p>
+  <div class="chart" id="chart"></div>
+  <button type="button" class="btn line huge" id="shareBtn">LINEで送る</button>
+</section>
+
+<!-- ===== データ ===== -->
+<section id="scr-data" class="screen" hidden>
+  <div class="head"><button type="button" class="btn small" data-go="home">← ホーム</button><h2>データ</h2></div>
+  <p class="small muted">単語と記録は、このスマホのブラウザの中だけに保存されています（GitHubには保存されません）。</p>
+
+  <h3>単語データを取り込む</h3>
+  <p class="small muted">番号（no）が同じ単語は上書き、新しい番号は追加されます。</p>
+  <textarea id="importText" rows="6" spellcheck="false" autocapitalize="off" placeholder='[{"no":1,"word":"achieve","ipa":"/əˈtʃiːv/","pos":"動","meaning":"達成する","details":["achievement 名 達成"],"example_en":"...","example_ja":"...","warnings":["アクセント"]}]'></textarea>
+  <button type="button" class="btn primary" id="importPaste">貼り付けたJSONを取り込む</button>
+  <label class="btn">📂 ファイルから取り込む<input type="file" id="importFile" accept=".json,application/json,text/plain" hidden></label>
+
+  <h3>書き出し</h3>
+  <button type="button" class="btn" id="expWords">⬇️ 単語データを書き出す</button>
+  <button type="button" class="btn" id="expRecords">⬇️ 学習記録を書き出す</button>
+  <label class="btn">⬆️ 学習記録を読み込む（機種変更用）<input type="file" id="importRecords" accept=".json,application/json" hidden></label>
+
+  <h3>読み上げの声</h3>
+  <select id="voiceSel"></select>
+
+  <h3>削除</h3>
+  <button type="button" class="btn danger" id="delRecords">学習記録をすべて削除</button>
+  <button type="button" class="btn danger" id="delWords">単語データをすべて削除</button>
+  <p class="small muted center" id="dataInfo"></p>
+</section>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
 </body>
 </html>
