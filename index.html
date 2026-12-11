@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="英検準2+">
+  <title>英検準2級プラス 学習アプリ</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">単語クイズ</h1>
+  </header>
+
+  <!-- 読み上げバー（速度変更・もう一回） -->
+  <div class="speechbar" id="speechbar">
+    <label class="rate">
+      <span>🐢</span>
+      <input type="range" id="rate" min="0.5" max="1.5" step="0.1" aria-label="読み上げ速度">
+      <span>🐇</span>
+      <output id="rateOut">1.0x</output>
+    </label>
+    <button type="button" id="againBtn" class="chip">🔁 もう一回</button>
+    <button type="button" id="stopBtn" class="chip" aria-label="読み上げ停止">⏹</button>
+  </div>
+
+  <main>
+    <section id="view-quiz" class="view"></section>
+    <section id="view-reading" class="view" hidden></section>
+    <section id="view-words" class="view" hidden></section>
+    <section id="view-settings" class="view" hidden></section>
+  </main>
+
+  <nav class="tabbar">
+    <button type="button" data-view="quiz"><span class="ti">📝</span>クイズ</button>
+    <button type="button" data-view="reading"><span class="ti">📖</span>長文</button>
+    <button type="button" data-view="words"><span class="ti">📚</span>単語帳</button>
+    <button type="button" data-view="settings"><span class="ti">⚙️</span>設定</button>
+  </nav>
+
+  <!-- 単語の修正ダイアログ -->
+  <dialog id="editDialog">
+    <form id="editForm">
+      <h2 id="editTitle">単語を修正</h2>
+      <label>英単語
+        <input name="en" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </label>
+      <label>意味
+        <input name="ja" required autocomplete="off">
+      </label>
+      <label>例文（任意）
+        <textarea name="ex" rows="2" autocapitalize="off" spellcheck="false"></textarea>
+      </label>
+      <label class="check"><input type="checkbox" name="resetStats"> この単語の成績（正解・不正解の回数）をリセット</label>
+      <div class="dlg-actions">
+        <button type="button" class="btn danger" id="editDelete">削除</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="editCancel">キャンセル</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="passages.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

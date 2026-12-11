@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#2563eb"/>
+  <rect x="96" y="120" width="320" height="272" rx="28" fill="#ffffff"/>
+  <path d="M256 140v232" stroke="#2563eb" stroke-width="12"/>
+  <text x="176" y="300" font-family="Arial, Helvetica, sans-serif" font-size="150" font-weight="700" fill="#2563eb" text-anchor="middle">A</text>
+  <text x="336" y="296" font-family="'Hiragino Sans','Noto Sans JP',sans-serif" font-size="120" font-weight="700" fill="#f59e0b" text-anchor="middle">あ</text>
+  <circle cx="404" cy="112" r="56" fill="#f59e0b"/>
+  <text x="404" y="140" font-family="Arial, Helvetica, sans-serif" font-size="84" font-weight="700" fill="#fff" text-anchor="middle">+</text>
+</svg>
