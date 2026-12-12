@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>読み上げ間隔テスト</title>
+  <style>
+    body { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 0; padding: 16px; line-height: 1.6; max-width: 600px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; }
+    label { display: block; margin-top: 14px; font-weight: 700; }
+    input, select { width: 100%; font-size: 16px; padding: 10px; margin-top: 4px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 10px; }
+    button { width: 100%; min-height: 56px; margin-top: 12px; font-size: 1.1rem; border-radius: 12px; border: 0; background: #2563eb; color: #fff; font-weight: 700; }
+    button.sub { background: #e5e7eb; color: #111; }
+    .gaps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+    .gaps button { min-height: 48px; margin: 0; font-size: 1rem; background: #fff; color: #111; border: 1px solid #ccc; }
+    .gaps button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+    #log { margin-top: 14px; color: #555; font-size: .9rem; min-height: 1.5em; }
+    .note { font-size: .85rem; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>🔊 読み上げ間隔テスト</h1>
+  <p class="note">アプリ本体には影響しません。読み上げの間に入れる無音の長さを選んで、聞き比べてください。</p>
+
+  <label>読み上げの間の無音</label>
+  <div class="gaps" id="gaps"></div>
+
+  <label>速度
+    <select id="rate"></select>
+  </label>
+
+  <label>単語
+    <input id="word" value="achieve" autocapitalize="off" autocorrect="off" spellcheck="false">
+  </label>
+  <button type="button" id="playWord">単語を3回読む</button>
+
+  <label>例文
+    <input id="ex" value="She worked hard to achieve her goal." autocapitalize="off" spellcheck="false">
+  </label>
+  <button type="button" id="playEx">例文を2回読む</button>
+
+  <button type="button" class="sub" id="stop">⏹ 止める</button>
+  <div id="log"></div>
+
+<script>
+'use strict';
+const GAPS = [0, 0.3, 0.5, 0.8, 1.0, 1.5, 2.0, 3.0]; // 秒
+let gap = 0.8;
+let token = 0; // 止めたときに、待ち中の読み上げも取り消すための番号
+
+const $ = s => document.querySelector(s);
+const log = t => { $('#log').textContent = t; };
+
+function voice() {
+  const vs = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+  return vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
+}
+
+/** text を n 回、間に gap 秒の無音を入れて読む */
+function speakTimes(text, n) {
+  stop();
+  const my = ++token;
+  const rate = parseFloat($('#rate').value);
+  const v = voice();
+  let i = 0;
+  const next = () => {
+    if (my !== token) return;
+    if (i >= n) { log(`おわり（${n}回・間隔 ${gap}秒）`); return; }
+    i++;
+    log(`${i}回目 / ${n}回`);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = v ? v.lang : 'en-US';
+    if (v) u.voice = v;
+    u.rate = rate;
+    let done = false;
+    const after = () => {
+      if (done) return;
+      done = true;
+      if (i < n) setTimeout(next, gap * 1000); else next();
+    };
+    u.onend = after;
+    u.onerror = after;
+    speechSynthesis.speak(u);
+  };
+  next();
+}
+
+function stop() {
+  token++;
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+}
+
+// 無音の長さボタン
+$('#gaps').innerHTML = GAPS.map(g => `<button type="button" data-g="${g}">${g}秒</button>`).join('');
+const markGap = () => document.querySelectorAll('#gaps button').forEach(b => b.classList.toggle('on', +b.dataset.g === gap));
+markGap();
+$('#gaps').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]');
+  if (!b) return;
+  gap = +b.dataset.g; markGap();
+  speakTimes($('#word').value, 3); // 選んだらすぐ聞ける
+});
+
+// 速度
+for (let r = 5; r <= 15; r++) $('#rate').insertAdjacentHTML('beforeend', `<option value="${r / 10}">${(r / 10).toFixed(1)}x</option>`);
+$('#rate').value = '1';
+
+$('#playWord').addEventListener('click', () => speakTimes($('#word').value, 3));
+$('#playEx').addEventListener('click', () => speakTimes($('#ex').value, 2));
+$('#stop').addEventListener('click', () => { stop(); log('止めました'); });
+
+if (!('speechSynthesis' in window)) log('このブラウザは読み上げに対応していません');
+else speechSynthesis.getVoices();
+</script>
+</body>
+</html>
