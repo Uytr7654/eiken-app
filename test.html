@@ -20,7 +20,7 @@
 </head>
 <body>
   <h1>🔊 読み上げ間隔テスト</h1>
-  <p class="note">アプリ本体には影響しません。読み上げの間に入れる無音の長さを選んで、聞き比べてください。</p>
+  <p class="note">アプリ本体には影響しません。読み上げの間に入れる無音の長さと速度を選んで、聞き比べてください。<br>速度は 0.3x・0.4x も選べます（遅くなるかは端末によって違います）。</p>
 
   <label>読み上げの間の無音</label>
   <div class="gaps" id="gaps"></div>
@@ -44,8 +44,8 @@
 
 <script>
 'use strict';
-const GAPS = [0, 0.3, 0.5, 0.8, 1.0, 1.5, 2.0, 3.0]; // 秒
-let gap = 0.8;
+const GAPS = [0, 0.3, 0.5, 0.7, 0.8, 1.0, 1.5, 2.0]; // 秒
+let gap = 0.7;
 let token = 0; // 止めたときに、待ち中の読み上げも取り消すための番号
 
 const $ = s => document.querySelector(s);
@@ -102,8 +102,8 @@ $('#gaps').addEventListener('click', e => {
 });
 
 // 速度
-for (let r = 5; r <= 15; r++) $('#rate').insertAdjacentHTML('beforeend', `<option value="${r / 10}">${(r / 10).toFixed(1)}x</option>`);
-$('#rate').value = '1';
+for (let r = 3; r <= 15; r++) $('#rate').insertAdjacentHTML('beforeend', `<option value="${r / 10}">${(r / 10).toFixed(1)}x</option>`);
+$('#rate').value = '0.7';
 
 $('#playWord').addEventListener('click', () => speakTimes($('#word').value, 3));
 $('#playEx').addEventListener('click', () => speakTimes($('#ex').value, 2));
