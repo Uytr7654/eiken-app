@@ -1,6 +1,6 @@
 // オフラインでも使えるようにするための Service Worker
 // （アプリの画面ファイルだけをキャッシュします。単語データは localStorage にあります）
-const CACHE = 'eiken-app-v2';
+const CACHE = 'eiken-app-v3';
 const ASSETS = [
   './',
   './index.html',

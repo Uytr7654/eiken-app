@@ -17,14 +17,19 @@ function save(k, v) {
   catch (e) { toast('保存できませんでした（容量不足の可能性）'); }
 }
 
+const COUNTDOWN_SEC = 5;
+const GAP_SEC = 0.7;      // 繰り返し読み上げの間の無音（秒）
+const DEFAULT_RATE = 0.7; // 最初の読み上げ速度
+
 let words = load(KEY.words, []);
 let latest = load(KEY.latest, {});
 let history = load(KEY.history, []);
-const settings = Object.assign({ rate: 1.0, voiceURI: '', lastNo: null, revType: 'xt', listTab: null }, load(KEY.settings, {}));
+const settings = Object.assign({ rate: DEFAULT_RATE, voiceURI: '', lastNo: null, revType: 'xt', listTab: null }, load(KEY.settings, {}));
 const saveSettings = () => save(KEY.settings, settings);
+// 以前の版で保存された速度（1.0倍など）を、1回だけ新しい初期値 0.7倍 に切りかえる
+if (!settings.rateV2) { settings.rate = DEFAULT_RATE; settings.rateV2 = true; saveSettings(); }
 
 const MARK = { o: '〇', t: '△', x: '×' };
-const COUNTDOWN_SEC = 5;
 
 /* =========================================================
  * 道具
@@ -58,19 +63,34 @@ const Speech = {
     const vs = this.voices;
     return vs.find(v => v.voiceURI === settings.voiceURI) || vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
   },
-  /** text を n 回読み上げる（単語・例文とも同じ速度） */
+  token: 0, // 止めたときに、無音の待ち中の読み上げも取り消すための番号
+  /** text を n 回読み上げる。間に GAP_SEC 秒の無音を入れる（単語・例文とも同じ速度・同じ間隔） */
   speakTimes(text, n) {
     if (!this.ok || !text) return;
+    const my = ++this.token;
     const v = this.voice();
-    for (let i = 0; i < n; i++) {
+    let i = 0;
+    const next = () => {
+      if (my !== this.token || i >= n) return;
+      i++;
       const u = new SpeechSynthesisUtterance(text);
       u.lang = v ? v.lang : 'en-US';
       if (v) u.voice = v;
       u.rate = settings.rate;
+      let done = false;
+      const after = () => {
+        if (done) return;
+        done = true;
+        if (i < n) setTimeout(next, GAP_SEC * 1000);
+      };
+      u.onend = after;
+      u.onerror = after;
       speechSynthesis.speak(u);
-    }
+    };
+    next();
   },
   cancel() {
+    this.token++;
     // 何も読んでいないときに cancel すると、直後の speak が鳴らない端末があるので必要なときだけ
     if (this.ok && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   },
@@ -485,11 +505,11 @@ function readFile(input, cb) {
 function init() {
   Speech.init();
 
-  // 速度（0.5〜1.5）
+  // 速度（0.3〜1.5）
   const rs = $('#rateSel');
-  for (let r = 5; r <= 15; r++) rs.insertAdjacentHTML('beforeend', `<option value="${r / 10}">${(r / 10).toFixed(1)}x</option>`);
+  for (let r = 3; r <= 15; r++) rs.insertAdjacentHTML('beforeend', `<option value="${r / 10}">${(r / 10).toFixed(1)}x</option>`);
   rs.value = String(settings.rate);
-  if (rs.value === '') rs.value = '1';
+  if (rs.value === '') { rs.value = String(DEFAULT_RATE); settings.rate = DEFAULT_RATE; }
   rs.addEventListener('change', () => { settings.rate = parseFloat(rs.value); saveSettings(); });
 
   // ホーム
