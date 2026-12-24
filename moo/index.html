@@ -93,7 +93,7 @@ svg.i{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .task .det{display:block;font-size:.88rem;color:var(--sub);margin-top:2px}
 .task .mins{text-align:right;font-weight:700;padding-top:2px;white-space:nowrap}
 .task .mins small{display:block;font-weight:400;color:var(--sub);font-size:.78rem}
-.tag{display:inline-block;font-size:.76rem;font-weight:700;background:var(--soft);color:var(--soft-ink);border-radius:6px;padding:1px 7px;margin-right:4px}
+.tag{display:inline-block;white-space:nowrap;flex:none;font-size:.76rem;font-weight:700;background:var(--soft);color:var(--soft-ink);border-radius:6px;padding:1px 7px;margin-right:4px}
 .tag.w{background:var(--warn-bg);color:var(--warn-ink)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -126,7 +126,7 @@ textarea{min-height:80px!important;resize:vertical}
 .grid small{display:block;font-size:.66rem;font-weight:600}
 .s-new{background:var(--w-new)}.s-learning{background:var(--w-learning)}.s-known{background:var(--w-known);color:var(--on-main)}.s-weak{background:var(--w-weak);color:#1d0b00}
 @media (prefers-color-scheme:dark){.s-learning{color:#fff}}
-.bar-row{display:grid;grid-template-columns:6.4em 1fr 5.4em;gap:10px;align-items:center;min-height:36px;font-size:.92rem}
+.bar-row{display:grid;grid-template-columns:6.4em 1fr 6.2em;gap:10px;align-items:center;min-height:36px;font-size:.92rem}
 .bar-row>:last-child{text-align:right}
 .none{color:var(--sub);font-size:.88rem}
 .chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
@@ -157,7 +157,7 @@ a{color:var(--main)}
    ===================================================================== */
 const START='2026-12-24', EXAM='2027-01-24', TOTAL=1735;
 const OFFICIAL='https://www.eiken.or.jp/eiken/exam/grade_p2plus/';
-const PASS='パス単（準2級プラス）', NOTE='自作ノート', BOOK='参考書', HAND='手元の英文（参考書・学校の教科書など）', SES_MIN=25, ORDER_FILL=.85, ORDER_MAX=1.1, MIN_PER_WORD=.4;
+const PASS='パス単（準2級プラス）', NOTE='自作ノート', BOOK='ひとつひとつわかりやすく。（準2級プラス）', HAND='手元の英文（参考書・学校の教科書など）', SES_MIN=25, ORDER_FILL=.85, ORDER_MAX=1.1, MIN_PER_WORD=.4;
 const SKILLS={vocab:'単語・語彙',grammar:'文法',reading:'リーディング',listening:'リスニング',writing:'ライティング',summary:'英文要約',mock:'実戦演習'};
 const MEASURED=['vocab','grammar','reading','listening','writing','summary'];
 const FILL=['reading','listening','writing','summary','grammar'];
@@ -167,17 +167,17 @@ const TAGS={vocab:['意味が出ない','熟語','似た単語','スペル'],gra
 const WS={new:'未学習',learning:'学習中',known:'覚えた',weak:'苦手'};
 const UND={4:'ばっちり',3:'だいたい',2:'あいまい',1:'むずかしい'};
 const DEFAULTS={
-  weekday:90, holiday:150, winterEnd:'2027-01-07', dayCaps:{'2026-12-31':60,'2027-01-01':60},
+  weekday:100, holiday:180, winterEnd:'2027-01-07', dayCaps:{'2026-12-31':90,'2027-01-01':90},
   phaseEnds:['2026-12-27','2027-01-07','2027-01-15','2027-01-20'],
   rounds:{diag:'2025年度第3回',p1:'2025年度第2回',p2:'2025年度第1回',m1:'2026年度第1回',m2:'2026年度第2回'},
   sections:[400,400,400,200,200,100,35], message:'', auto:false,
-  book:{name:'',start:13,last:null} // 書名と最終セッションは未確認なので空欄。推測で埋めない
+  book:{name:'学研『英検準2級プラスをひとつひとつわかりやすく。』',start:13,last:null} // 最終セッションとセッション名は未確認。推測で埋めない
 };
 const SEC=[['単語編 重要度A',80],['単語編 重要度B',65],['単語編 重要度C',45],['熟語編 重要度A',80],['熟語編 重要度B',65],['会話表現編',55],['英作文編',60]];
 const SEC_ORDER=[0,3,6,1,4,5,2]; // 1周目の学習順（重要度の高い順）
 const PHASE=['基礎学習の開始・学習習慣の確立','基礎・語彙の集中強化','技能別演習','実戦演習・弱点補強','最終確認'];
 const DEF_MATERIALS=[
-  {id:'book',name:'参考書（書名未設定）',status:'owned',note:'セッション13「時制」から学習中',u:0},
+  {id:'book',name:DEFAULTS.book.name,status:'owned',note:'セッション13「時制」から学習中',u:0},
   {id:'pass',name:'旺文社『英検準2級プラス対策 重要度順パス単 新装版』',status:'owned',note:'収録1,735語',u:0},
   {id:'official',name:'英検公式サイトの過去問（準2級プラス）',status:'free',url:OFFICIAL,note:'問題・解答・リスニング音源',u:0},
   {id:'cand1',name:'旺文社『2026年度版 英検準2級プラス 全問題集』',status:'candidate',note:'過去問の回数や解説を増やしたくなったら検討',u:0},
@@ -228,7 +228,7 @@ function sanitize(raw){
   if(validPhases(r.phaseEnds))S.phaseEnds=r.phaseEnds.slice();
   if(isObj(r.rounds))for(const k in S.rounds)if(str(r.rounds[k],40).trim())S.rounds[k]=str(r.rounds[k],40).trim();
   if(validSections(r.sections))S.sections=r.sections.slice();
-  if(isObj(r.book)){const a=int(r.book.start,1,300,13),z=int(r.book.last,1,300);S.book={name:str(r.book.name,120),start:a,last:z&&z>=a?z:null}}
+  if(isObj(r.book)){const a=int(r.book.start,1,300,13),z=int(r.book.last,1,300);S.book={name:typeof r.book.name==='string'?r.book.name.slice(0,120):DEFAULTS.book.name,start:a,last:z&&z>=a?z:null}}
   s.version=raw.version===2?2:1;
   if(isObj(raw.sessions)){s.sessions={};for(const k in raw.sessions){const n=Number(k),x=raw.sessions[k];if(Number.isInteger(n)&&n>=1&&n<=300&&isObj(x))s.sessions[n]={s:['doing','done'].includes(x.s)?x.s:'none',u:TS(x.u),t:str(x.t,60)||undefined}}}
   S.message=str(r.message,200);S.auto=r.auto===true;
@@ -294,7 +294,7 @@ const phaseList=st=>{const e=st.settings.phaseEnds;return PHASE.map((name,i)=>({
 const phaseOf=(st,d)=>{const p=phaseList(st),i=p.findIndex(x=>d<=x.to);return i<0?4:i};
 const isHoliday=(st,d)=>d<=st.settings.winterEnd||[0,6].includes(dow(d))||d==='2027-01-11';
 const cap=(st,d)=>st.settings.dayCaps[d]??(isHoliday(st,d)?st.settings.holiday:st.settings.weekday);
-const loadFactor=(st,d)=>[.8,1,1,1,.6][phaseOf(st,d)];
+const loadFactor=(st,d)=>[1,1,1,1,.6][phaseOf(st,d)];
 const ceiling=(st,d)=>Math.round(cap(st,d)*(phaseOf(st,d)===4?.7:ORDER_MAX));
 const secStart=(st,i)=>st.settings.sections.slice(0,i).reduce((a,b)=>a+b,1);
 const secOf=(st,n)=>{let e=0;for(let i=0;i<7;i++){e+=st.settings.sections[i];if(n<=e)return i}return 6};
@@ -339,7 +339,7 @@ function templates(st,skill,ph){
   const themes=['部活動は学校生活に必要か','紙の本と電子書籍のどちらがよいか','高校生はアルバイトをすべきか','外国語は早くから学ぶべきか','オンライン授業は増えるべきか','旅行は一人とグループのどちらがよいか','学校の制服は必要か'];
   return{
     reading:[T(PASS,'例文の精読 10文','学習した範囲の例文を選び、主語・動詞に印をつけて意味を取る'),T(HAND,'短い英文を1つ','前から区切って読み、段落ごとに要点を日本語で1行にまとめる'),T(PASS,'例文の速読 20文','1文3秒を目安に意味を取り、止まった文に印をつける',20),T(HAND,'英文の読み直し','前回読んだ英文を音読し、つなぎ言葉（however など）の働きを確認する',20)],
-    listening:[1,26,51,76].map(a=>T(PASS,`会話表現編 ${a}〜${a+24}番目の音声`,'音声を聞いてまねして言い、聞き取れない音に印をつける',20)).concat([T(PASS,'学習した範囲の音声 1回目','本を見ずに聞き、意味が浮かばない語に印をつける',20),T(PASS,'学習した範囲の音声 2回目','1文ずつ止めて書き取り、本で確かめる')]),
+    listening:[1,26,51,76].map(a=>T(PASS,`会話表現編 ${a}〜${a+24}番目の音声`,'音声を聞いてまねして言い、聞き取れない音に印をつける',20)).concat([T(PASS,'学習した範囲の音声（聞き取り）','本を見ずに聞き、意味が浮かばない語に印をつける',20),T(PASS,'学習した範囲の音声（書き取り）','1文ずつ止めて書き取り、本で確かめる')]),
     writing:[T(NOTE,'意見論述の型づくり','「意見→理由2つ→まとめ」の書き出し表現を決める'),T(PASS,'英作文編 1〜35番目','使えそうな表現を10個選び、自分の文を1つずつ書く')].concat(themes.map(x=>T(NOTE,`意見論述：${x}`,'理由を2つメモしてから50〜60語で書き、型と文法を見直す'))),
     summary:[T(HAND,'要点の見つけ方','英文を1つ選び、各段落の一番大事な文に線を引く',20),T(HAND,'言いかえの練習','大事な文を3つ選び、別の単語や形で書きかえる',20),T(HAND,'25〜35語の要約','具体例を省き、段落ごとの要点をつないで書く'),T(HAND,'要約の書き直し','前回の要約を見直し、語数と抜けた要点を直す',20)],
     grammar:[T(BOOK,'学習したセッションの復習','間違えた問題を解き直し、同じ形で英文を3つ書く',20)]
@@ -392,9 +392,9 @@ function buildFlex(st,from,g,keep){
   const bookEnd=p[2].to,known=st.settings.book.last;let sesN=known?Math.max(0,sesLeft(st).length-sum1(live.filter(t=>t.kind==='book'&&t.status==='todo'),t=>t.cnt||1)):Infinity;
   let k=0;const add=o=>out.push(mk({id:`g${g}-${o.date}-${k++}`,g,...o}));
   list.forEach((d,i)=>{
-    const ph=phaseOf(st,d);let left=budget(d);if(left<10)return;
+    const ph=phaseOf(st,d);let left=budget(d);const test=live.some(t=>t.date===d&&t.kind==='mock');if(test)left=Math.max(left,10);if(left<10)return;
     const hasReview=live.some(t=>t.date===d&&t.kind==='review');
-    const rev=hasReview||d===START||left<20?0:ph===4?20:queue.length?(need(st,'vocab')>1.1?15:10):20;
+    const rev=hasReview||d===START?0:test||left<20?10:ph===4?20:queue.length?(need(st,'vocab')>1.1?15:10):20;
     // 新しい単語：残り語数を日ごとの学習可能時間に比例させて配る
     if(queue.length&&d<=lastNew){
       const horizon=d<=wEnd?list.slice(i).filter(x=>x<=wEnd):[d],tot=horizon.reduce((a,x)=>a+cap(st,x)*loadFactor(st,x),0)||1;
@@ -410,7 +410,9 @@ function buildFlex(st,from,g,keep){
     }
     if(rev&&left>=rev){add({date:d,skill:'vocab',kind:'review',mat:PASS,range:'復習リスト（苦手を優先）',content:'単語画面の復習リストを上から順に確認する',min:rev});left-=rev}
     // 参考書：残りセッション数を日割りにして番号順に進める（最終番号が未設定なら1日1つ）
-    if(sesN>0&&d<=bookEnd&&left>=20&&!live.some(t=>t.date===d&&t.kind==='book')){
+    if(sesN>0&&d<=bookEnd&&left>=20&&!live.some(t=>t.date===d&&t.kind==='book')
+      // 時間が短い日が続くときは1日おきにして、読む・聞く・書く練習の枠を残す
+      &&!(!known&&left<SES_MIN+15&&live.concat(out).some(t=>t.date===addDays(d,-1)&&t.kind==='book'))){
       const c=Math.max(1,Math.min(known?Math.ceil(sesN/days(d,bookEnd).length):1,Math.floor(cap(st,d)*ORDER_FILL*.45/SES_MIN),5)),n=Math.min(c,sesN,Math.max(1,Math.floor(left/SES_MIN))),min=Math.min(left,n*SES_MIN);
       add({date:d,skill:'grammar',kind:'book',mat:BOOK,cnt:n,range:'',content:'',min});left-=min;sesN-=n;
     }
@@ -436,6 +438,7 @@ function migrate(st,keepId){
   if(!n.materials.some(m=>m.id==='book'))n.materials.unshift(clone(DEF_MATERIALS[0]));
   if(!n.su.weekday&&n.settings.weekday===75)n.settings.weekday=DEFAULTS.weekday;
   if(!n.su.holiday&&n.settings.holiday===120)n.settings.holiday=DEFAULTS.holiday;
+  if(!n.su.dayCaps)n.settings.dayCaps=clone(DEFAULTS.dayCaps);
   if(!touched(st)){firstPlan(n);return n}
   n.gen=now;
   n.tasks=n.tasks.filter(x=>x.del||x.status==='done'||x.manual||x.id===keepId||(x.fixed&&x.kind!=='diag'));
@@ -498,7 +501,7 @@ function replan(st,mode='today',t=today()){
       if(x.kind==='mock')c.sort((a,b)=>Math.min(cap(n,b),x.min)-Math.min(cap(n,a),x.min)||a.localeCompare(b));
       const d=c[0];if(!d){drop(x,'直前の最終確認を優先');continue}
       move(x,d);
-      for(const y of act().filter(y=>y.date===d&&y.status==='todo'&&y!==x&&!inPool.has(y.id)&&!y.fixed&&!y.manual).sort((a,b)=>score(n,a)-score(n,b))){
+      for(const y of act().filter(y=>y.date===d&&y.status==='todo'&&y!==x&&y.kind!=='review'&&!inPool.has(y.id)&&!y.fixed&&!y.manual).sort((a,b)=>score(n,a)-score(n,b))){
         if(load(d)<=ceiling(n,d))break;
         if(swapped.has(y.id))continue;swapped.add(y.id);inPool.add(y.id);pool.push(y)}
       pool.sort((a,b)=>score(n,b)-score(n,a)||a.date.localeCompare(b.date));continue;
@@ -527,7 +530,7 @@ function replan(st,mode='today',t=today()){
     const last=b.map(y=>y.date).sort().pop(),prev=ch.findIndex(k=>k.t===x);
     if(!last){if(prev>=0)ch.splice(prev,1);drop(x,'本体の演習を見送ったため')}
     else if(x.date<last||(c==='fx-mock1-c'&&x.date===last)){const o=prev>=0?ch.splice(prev,1)[0].from:x.date;x.orig=x.orig||o;x.date=minDate(addDays(last,c==='fx-mock1-c'?1:0),addDays(EXAM,-1));x.u=now;ch.push({a:'move',t:x,from:o,to:x.date});
-      for(const y of act().filter(y=>y.date===x.date&&y.status==='todo'&&!y.fixed&&!y.manual).sort((a,b)=>score(n,a)-score(n,b))){
+      for(const y of act().filter(y=>y.date===x.date&&y.kind!=='review'&&y.status==='todo'&&!y.fixed&&!y.manual).sort((a,b)=>score(n,a)-score(n,b))){
         if(load(x.date)<=ceiling(n,x.date))break;const i=ch.findIndex(k=>k.t===y),f=i>=0?ch.splice(i,1)[0].from:y.date;drop(y,'演習の解き直しを優先');ch[ch.length-1].from=f}}
   }
   resequence(n);
@@ -674,7 +677,7 @@ function vPlan(){
     const all=S.tasks.filter(x=>!x.del&&x.date===d),ts=tasksOn(d),dr=all.filter(x=>x.status==='dropped'),T=sum(ts,x=>x.min),R=sum(recs().filter(r=>r.date===d),r=>r.min),i=p.findIndex(x=>x.from===d);
     return `${i>=0||d===ds[0]&&planView!=='past'?`<h3 style="margin:18px 0 8px">${p[phaseOf(S,d)].name}<span class="sub">　${md(p[phaseOf(S,d)].from)}〜${md(p[phaseOf(S,d)].to)}</span></h3>`:''}
     <section class="card day"><div class="row between"><h2>${fmt(d)}${d===t?' <span class="tag">今日</span>':''}</h2><button class="btn small" data-act="day-cap" data-v="${d}" aria-label="${fmt(d)}の学習できる時間を変更">上限 ${cap(S,d)}分</button></div><p class="sub">予定 ${T}分　実際 ${d>t?'—':R+'分'}</p>${ts.map(x=>taskRow(x,{edit:1})).join('')||'<p class="none">予定なし</p>'}
-    ${dr.length?`<details><summary>見送った予定 ${dr.length}件</summary>${dr.map(x=>`<div class="row between" style="padding:6px 0"><span>${esc(x.range)}<br><span class="sub">${esc(x.why||'')}</span></span><button class="btn small" data-act="edit-task" data-id="${esc(x.id)}">戻す</button></div>`).join('')}</details>`:''}</section>`}).join(''):'<p class="none card">表示する日がありません。</p>'}
+    ${dr.length?`<details><summary>見送った予定 ${dr.length}件</summary>${dr.map(x=>`<div class="row between" style="padding:6px 0"><span>${esc(x.range)}<br><span class="sub">${esc(x.why||'')}</span></span><button class="btn small" data-act="edit-task" data-id="${esc(x.id)}">戻す</button></div>`).join('')}</details>`:''}</section>`}).join(''):'<p class="none card">表示する日がありません。</p>'}${planView==='all'||planView==='week'&&t<=EXAM&&diff(base,EXAM)<=6?`<section class="card day"><h2>${fmt(EXAM)}${t===EXAM?' <span class="tag">今日</span>':''}</h2><p><strong>一次試験 当日</strong></p><p class="sub">持ち物と集合時刻を確認し、苦手単語と作文の型だけを見直す。</p></section>`:''}
   <section class="card"><h2>計画の変更履歴</h2>${S.log.length?`<div class="list">${S.log.slice(-8).reverse().map(l=>`<div><span class="sub">${md(new Date(l.at+9*3600e3).toISOString().slice(0,10))}</span>　${esc(l.text)}</div>`).join('')}</div>`:'<p class="none">まだ変更はありません。</p>'}</section>`;
 }
 
@@ -914,7 +917,7 @@ function saveSettings(f){
   const old=S.settings,planCh=bs!==old.book.start||bl!==old.book.last||wk!==old.weekday||ho!==old.holiday||f.winterEnd.value!==old.winterEnd||JSON.stringify(pe)!==JSON.stringify(old.phaseEnds)||JSON.stringify(se)!==JSON.stringify(old.sections);
   const v={book,weekday:wk,holiday:ho,winterEnd:f.winterEnd.value,phaseEnds:pe,rounds,sections:se,message:f.message.value.trim(),auto:f.auto.checked};
   if(!change(n=>{for(const k in v)if(JSON.stringify(v[k])!==JSON.stringify(n.settings[k]))setting(n,k,v[k]);
-    if(book.name!==old.book.name){const m=n.materials.find(m=>m.id==='book');if(m){m.name=book.name||DEF_MATERIALS[0].name;m.u=Date.now()}}
+    if(book.name!==old.book.name){const m=n.materials.find(m=>m.id==='book');if(m){m.name=book.name||'参考書（書名未設定）';m.u=Date.now()}}
     resequence(n);
     // 回の名前を変えたら、まだ終わっていない予定の教材名も差しかえる
     const map={};for(const k in rounds)map[k]=[past(old.rounds[k]),past(rounds[k])];
