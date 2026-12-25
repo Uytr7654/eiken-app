@@ -171,7 +171,7 @@ const TAGS={vocab:['意味が出ない','熟語','似た単語','スペル'],gra
 const WS={new:'未学習',learning:'学習中',known:'覚えた',weak:'苦手'};
 const UND={4:'ばっちり',3:'だいたい',2:'あいまい',1:'むずかしい'};
 const DEFAULTS={
-  weekday:120, holiday:180, pace:{a:100,upTo:700,b:50,rest:'2026-12-29'}, dayType:{}, winterEnd:'2027-01-07', dayCaps:{},
+  weekday:120, holiday:180, pace:{n:100,rest:['2027-01-07','2027-01-08']}, dayType:{}, winterEnd:'2027-01-07', dayCaps:{},
   rounds:{diag:'2025年度第3回',p1:'2025年度第2回',p2:'2025年度第1回',m1:'2026年度第1回',m2:'2026年度第2回'},
   sections:[400,400,400,200,200,100,35], message:'', auto:false
 };
@@ -229,7 +229,7 @@ function sanitize(raw){
   if(isObj(r.dayCaps)){S.dayCaps={};for(const d in r.dayCaps)if(isDate(d))S.dayCaps[d]=int(r.dayCaps[d],0,600,60)}
   if(isObj(r.rounds))for(const k in S.rounds)if(str(r.rounds[k],40).trim())S.rounds[k]=str(r.rounds[k],40).trim();
   if(validSections(r.sections))S.sections=r.sections.slice();
-  if(isObj(r.pace)){const p=S.pace;p.a=int(r.pace.a,10,200,p.a);p.upTo=int(r.pace.upTo,0,TOTAL,p.upTo);p.b=int(r.pace.b,10,200,p.b);p.rest=r.pace.rest===''||isDate(r.pace.rest)?r.pace.rest:p.rest}if(isObj(r.dayType)){S.dayType={};for(const d in r.dayType)if(isDate(d)&&['school','off'].includes(r.dayType[d]))S.dayType[d]=r.dayType[d]}
+  if(isObj(r.pace)){const p=S.pace;p.n=int(r.pace.n,10,200,p.n);if(Array.isArray(r.pace.rest))p.rest=r.pace.rest.filter(isDate).slice(0,2)}if(isObj(r.dayType)){S.dayType={};for(const d in r.dayType)if(isDate(d)&&['school','off'].includes(r.dayType[d]))S.dayType[d]=r.dayType[d]}
   s.version=[2,3].includes(raw.version)?raw.version:1;
   if(isObj(raw.sessions)){s.sessions={};for(const k in raw.sessions){const n=Number(k),x=raw.sessions[k];if(Number.isInteger(n)&&n>=1&&n<=BOOK_LAST&&isObj(x))s.sessions[n]={s:['doing','done'].includes(x.s)?x.s:'none',u:TS(x.u),t:str(x.t,60)||undefined}}}
   S.message=str(r.message,200);S.auto=r.auto===true;
@@ -399,9 +399,8 @@ function fixedTasks(st,from,keep){
   return out.filter(t=>t.date>=from);
 }
 
-// 新しい単語の1日の語数：合計 upTo 語までは a 語、そのあとは b 語。休みの日は復習だけ
-const paceOf=(st,done,d)=>{const p=st.settings.pace;return d===p.rest||d>NEW_END?0:done<p.upTo?Math.max(Math.min(p.a,p.b),Math.min(p.a,p.upTo-done)):p.b};
-const paceBy=(st,d)=>{let c=0;for(const x of d>PLAN_FROM?days(PLAN_FROM,addDays(d,-1)):[])if(x!=='2027-01-15')c+=paceOf(st,c,x);return Math.min(c,TOTAL)};
+// 新しい単語の1日の語数。休む日は復習だけ。1,735語が終わったあとも復習だけになる
+const paceOf=(st,d)=>st.settings.pace.rest.includes(d)||d>NEW_END?0:st.settings.pace.n;
 
 /* 計画を組み立てる。layout は {日付:[参考書の単位]}、keep は残す予定（完了・手動） */
 function buildPlan(st,from,g,keep,layout,bonus={}){
@@ -411,7 +410,8 @@ function buildPlan(st,from,g,keep,layout,bonus={}){
   const planned=new Set();live.filter(t=>t.kind==='new'&&t.status==='todo'&&t.from).forEach(t=>{for(let n=t.from;n<=t.to;n++)planned.add(n)});
   const queue=[];for(const i of SEC_ORDER){const a=secStart(st,i);for(let n=a;n<a+st.settings.sections[i];n++)if(!studied(st,n)&&!planned.has(n))queue.push(n)}
   const today0=today(),firstToday=from===today0?Object.values(st.words).filter(w=>w.s!=='new'&&w.f===today0).length:0;
-  let count=Object.keys(st.words).filter(n=>studied(st,n)).length-firstToday,behind=paceBy(st,from)-count;
+  // 1/20までに終わらない分だけ「遅れ」とみなし、登校しない日に少しずつ足す
+  let behind=from>NEW_END?0:queue.length+firstToday-sum1(days(from,NEW_END).filter(d=>d!=='2027-01-15'),d=>paceOf(st,d));
   const RL=['reading','listening'],WS=['writing','summary'],credit={},idx={};
   for(const s of[...RL,...WS]){credit[s]=need(st,s)*(BASE_W[s]||1)+(bonus[s]||0);idx[s]={}}
   for(const t of live)if(t.status==='done'&&t.kind==='skill'&&idx[t.skill]){const q=t.date>='2027-01-16'?1:0;idx[t.skill][q]=(idx[t.skill][q]||0)+1}
@@ -427,10 +427,10 @@ function buildPlan(st,from,g,keep,layout,bonus={}){
     }
     let left=Math.max(0,T-usedMin);
     // 1) パス単：新規と復習を分ける
-    const newToday=d===from?firstToday:0,goal=paceOf(st,count,d),rest=d===st.settings.pace.rest,V=Math.min(T>=150?(rest?30:goal>=80?60:50):Math.min(35,r5(T*.5)),Math.max(left,10));let extra=0;
+    const newToday=d===from?firstToday:0,goal=Math.min(paceOf(st,d),queue.length+newToday),rest=st.settings.pace.rest.includes(d),V=Math.min(T>=150?(rest?30:goal>=80?60:50):Math.min(35,r5(T*.5)),Math.max(left,10));let extra=0;
     let q=queue.length?Math.max(0,goal-newToday-sum1(ts.filter(t=>t.kind==='new'&&t.status==='todo'),t=>t.to-t.from+1)):0;
-    if(q&&behind>0&&!school&&count>=st.settings.pace.upTo){extra=Math.min(15,behind);q+=extra;behind-=extra}
-    q=Math.min(q,queue.length,Math.max(0,Math.floor((V-5)/MIN_PER_WORD+extra)));let vm=0;count+=newToday+q+sum1(ts.filter(t=>t.kind==='new'&&t.status==='todo'),t=>t.to-t.from+1);
+    if(q&&behind>0&&!school){extra=Math.min(15,behind);q+=extra;behind-=extra}
+    q=Math.min(q,queue.length,Math.max(0,Math.floor((V-5)/MIN_PER_WORD+extra)));let vm=0;
     while(q>0&&queue.length){const a=queue[0],s=secOf(st,a);let n=1;while(n<q&&queue[n]===a+n&&secOf(st,queue[n])===s)n++;
       queue.splice(0,n);q-=n;const min=Math.max(2,Math.round(n*MIN_PER_WORD));vm+=min;add({date:d,skill:'vocab',kind:'new',mat:PASS,from:a,to:a+n-1,range:wordLabel(st,a,a+n-1),content:`新しい${n}語。意味がすぐ出ない語に印をつける`,min})}
     const doneV=sum1(ts.filter(t=>t.skill==='vocab'&&t.status==='done'),t=>t.min),rv=hasRev?0:Math.max(5,V+(extra?Math.round(extra*MIN_PER_WORD):0)-vm-doneV);review(rv);left-=vm+rv-(extra?Math.round(extra*MIN_PER_WORD):0);
@@ -653,7 +653,7 @@ function vPlan(){
   return `${od.length&&t<EXAM?`<div class="notice"><strong>未完了 ${od.length}件</strong>（${sum(od,x=>x.min)}分）<br><button class="btn main" data-act="replan">計画を直す</button></div>`:''}
   <section class="card"><h2>これからの配分</h2><p class="sub">${diag?'学習記録の正答数と模試の得点をもとに調整できます。':'標準の配分です。学習記録に正答数を入れると、弱い技能に合わせて調整できます。'}</p>
   ${Object.keys(SKILLS).map(k=>{const m=sum(fut.filter(x=>x.skill===k),x=>x.min);return`<div class="bar-row"><span>${SKILLS[k]}</span><div class="meter" style="background:none"><i style="width:${m/mx*100}%"></i></div><span class="num">${hmText(m)}</span></div>`}).join('')}
-  <p class="sub mt-s">残りの予定は合計 ${hmText(tot)}。${un?`予定に入っていない新しい単語が${un}語あります（重要度の低い範囲）。設定で後半の語数（今は1日${S.settings.pace.b}語）を増やすと減らせます。`:''}${sesUn?`予定に入っていないセッションが${sesUn}個あります。`:''}</p>
+  <p class="sub mt-s">残りの予定は合計 ${hmText(tot)}。${un?`予定に入っていない新しい単語が${un}語あります（重要度の低い範囲）。設定で1日の語数（今は${S.settings.pace.n}語）を増やすと減らせます。`:''}${sesUn?`予定に入っていないセッションが${sesUn}個あります。`:''}</p>
   <div class="two mt"><button class="btn" data-act="regen">配分を見直す</button><button class="btn" data-act="add-task">予定を追加</button></div></section>
   ${bookCard()}
   <div class="seg">${[['week','7日間'],['all','全期間'],['past','過ぎた日']].map(([k,l])=>`<button data-act="plan-view" data-v="${k}" aria-pressed="${planView===k}">${l}</button>`).join('')}</div>
@@ -855,7 +855,7 @@ function regenSheet(){
   const n=clone(S);n.log.push({at:Date.now(),text:'技能の配分を見直し'});proposal=regenerate(n);
   const f=st=>k=>sum(st.tasks.filter(t=>!t.del&&t.status==='todo'&&t.skill===k&&t.date>=today()),t=>t.min),a=f(S),b=f(proposal.state),m=weakSkills();
   sheet('配分の見直し',`<p>${m.length?'測定した正答率が低い技能ほど、時間を多くします。未測定の技能は標準のままです。':'まだ測定結果がないので、残りの日数に合わせて標準の配分で組み直します。'}</p><table class="mt"><tr><th>分野</th><th>正答率</th><th>今の予定</th><th>見直し後</th></tr>${Object.keys(SKILLS).map(k=>{const x=accuracy(S,k);return`<tr><td>${SKILLS[k]}</td><td>${k==='mock'?'—':x?pct(x.c,x.t)+'%':'未測定'}</td><td>${a(k)}分</td><td><strong>${b(k)}分</strong></td></tr>`}).join('')}</table>
-  ${proposal.leftover?`<p class="notice mt">1日の上限の中では、新しい単語が${proposal.leftover}語入りきりません（重要度の低い範囲から外れます）。後半の1日の語数を設定で増やすか、苦手の復習を優先してください。</p>`:''}${proposal.rest.length?`<p class="notice mt">参考書が1月20日までに${proposal.rest.length}項目入りきりません。学習できる時間を増やしてください。</p>`:''}${sum(Object.keys(SKILLS),b)<sum(Object.keys(SKILLS),a)?'<p class="sub mt">合計が減るのは、詰まっていた日に余裕を戻し、次の遅れに備えるためです。</p>':''}<p class="sub mt">完了した予定と、手動で変えた予定はそのまま残ります。</p><button class="btn main full mt" data-act="apply">この配分にする</button><button class="btn full mt-s" data-act="close">いまは変えない</button>`);
+  ${proposal.leftover?`<p class="notice mt">1日の上限の中では、新しい単語が${proposal.leftover}語入りきりません（重要度の低い範囲から外れます）。1日の語数を設定で増やすか、苦手の復習を優先してください。</p>`:''}${proposal.rest.length?`<p class="notice mt">参考書が1月20日までに${proposal.rest.length}項目入りきりません。学習できる時間を増やしてください。</p>`:''}${sum(Object.keys(SKILLS),b)<sum(Object.keys(SKILLS),a)?'<p class="sub mt">合計が減るのは、詰まっていた日に余裕を戻し、次の遅れに備えるためです。</p>':''}<p class="sub mt">完了した予定と、手動で変えた予定はそのまま残ります。</p><button class="btn main full mt" data-act="apply">この配分にする</button><button class="btn full mt-s" data-act="close">いまは変えない</button>`);
 }
 function testSheet(t,kind){
   formCtx={test:t};const k=t?t.kind:kind||'mock',R=S.settings.rounds;
@@ -890,7 +890,7 @@ function settingsSheet(focus){
   <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
   <form id="setf"><h3>計画の設定</h3><p class="sub">すべて仮の初期値です。生活に合わせて変えてください。</p>
   <div class="two">${numIn('weekday','登校日（分）',s.weekday)}${numIn('holiday','登校しない日（分）',s.holiday)}</div>
-  <p class="sub mt-s">日ごとの登校日・休みと時間は、計画画面の各日の右上から変えられます。</p><h3 class="mt">パス単の新しい語</h3><div class="two">${numIn('pa','最初の1日の語数',s.pace.a)}${numIn('pu','何語までそのペースか',s.pace.upTo)}</div><div class="two">${numIn('pb','そのあとの1日の語数',s.pace.b)}<label class="f">新しい語を休む日<input type="date" name="pr" value="${s.pace.rest}"></label></div>
+  <p class="sub mt-s">日ごとの登校日・休みと時間は、計画画面の各日の右上から変えられます。</p><h3 class="mt">パス単の新しい語</h3>${numIn('pn','1日の語数',s.pace.n)}<div class="two"><label class="f">休む日 1<input type="date" name="pr1" value="${s.pace.rest[0]||''}"></label><label class="f">休む日 2<input type="date" name="pr2" value="${s.pace.rest[1]||''}"></label></div><p class="sub mt-s">休む日と、全部終わったあとは復習だけになります。</p>
   <h3 class="mt">公式の過去問</h3><p class="sub">1月21日に使う、英検公式サイトの無料公開分です。見つからない回は、見つかる回に変えてください。</p>${[['m2','使う回']].map(([k,l])=>`<label class="f">${l}<input name="r_${k}" maxlength="40" value="${esc(s.rounds[k])}"></label>`).join('')}
   <details><summary>パス単の構成（語数）</summary><p class="sub">販売店の商品情報をもとにした初期値です。本と違うときだけ直してください。合計は${TOTAL}語です。</p>${SEC.map((x,i)=>numIn('s'+i,x[0],s.sections[i])).join('')}</details>
   <h3 class="mt">その他</h3><label class="f">今日のひとこと（保護者からのメッセージなど。空欄なら自動）<input name="message" maxlength="200" value="${esc(s.message)}"></label>
@@ -904,7 +904,7 @@ function saveSettings(f){
   if(!wk||!ho)return serr(f,'学習時間の上限は15〜600分で入れてください');
   if(!validSections(se))return serr(f,`パス単の語数の合計を${TOTAL}語にしてください`);
   const rounds={};for(const k in S.settings.rounds){rounds[k]=f['r_'+k]?f['r_'+k].value.trim():S.settings.rounds[k];if(!rounds[k])return serr(f,'過去問の割り当てが空欄です')}
-  const pace={a:readInt(f,'pa',10,200),upTo:readInt(f,'pu',0,TOTAL),b:readInt(f,'pb',10,200),rest:f.pr.value};if(!pace.a||!pace.b)return serr(f,'1日の語数は10〜200語で入れてください');if(pace.upTo===null||isNaN(pace.upTo))return serr(f,`ペースを変える語数は0〜${TOTAL}で入れてください`);
+  const pace={n:readInt(f,'pn',10,200),rest:[f.pr1.value,f.pr2.value].filter(isDate)};if(!pace.n)return serr(f,'1日の語数は10〜200語で入れてください');
   const old=S.settings,planCh=JSON.stringify(pace)!==JSON.stringify(old.pace)||wk!==old.weekday||ho!==old.holiday||JSON.stringify(se)!==JSON.stringify(old.sections);
   const v={pace,weekday:wk,holiday:ho,rounds,sections:se,message:f.message.value.trim(),auto:f.auto.checked};
   if(!change(n=>{for(const k in v)if(JSON.stringify(v[k])!==JSON.stringify(n.settings[k]))setting(n,k,v[k]);
