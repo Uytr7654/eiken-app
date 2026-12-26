@@ -93,7 +93,7 @@ svg.i{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .task .det{display:block;font-size:.88rem;color:var(--sub);margin-top:2px}
 .task .mins{text-align:right;font-weight:700;padding-top:2px;white-space:nowrap}
 .task .mins small{display:block;font-weight:400;color:var(--sub);font-size:.78rem}
-.tag{display:inline-block;font-size:.76rem;font-weight:700;background:var(--soft);color:var(--soft-ink);border-radius:6px;padding:1px 7px;margin-right:4px}
+.tag{display:inline-block;white-space:nowrap;flex:none;font-size:.76rem;font-weight:700;background:var(--soft);color:var(--soft-ink);border-radius:6px;padding:1px 7px;margin-right:4px}
 .tag.w{background:var(--warn-bg);color:var(--warn-ink)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -126,7 +126,7 @@ textarea{min-height:80px!important;resize:vertical}
 .grid small{display:block;font-size:.66rem;font-weight:600}
 .s-new{background:var(--w-new)}.s-learning{background:var(--w-learning)}.s-known{background:var(--w-known);color:var(--on-main)}.s-weak{background:var(--w-weak);color:#1d0b00}
 @media (prefers-color-scheme:dark){.s-learning{color:#fff}}
-.bar-row{display:grid;grid-template-columns:6.4em 1fr 5.4em;gap:10px;align-items:center;min-height:36px;font-size:.92rem}
+.bar-row{display:grid;grid-template-columns:6.4em 1fr 6.2em;gap:10px;align-items:center;min-height:36px;font-size:.92rem}
 .bar-row>:last-child{text-align:right}
 .none{color:var(--sub);font-size:.88rem}
 .chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
@@ -157,29 +157,33 @@ a{color:var(--main)}
    ===================================================================== */
 const START='2026-12-24', EXAM='2027-01-24', TOTAL=1735;
 const OFFICIAL='https://www.eiken.or.jp/eiken/exam/grade_p2plus/';
-const PASS='パス単（準2級プラス）', NOTE='自作ノート', ORDER_FILL=.85, ORDER_MAX=1.1, MIN_PER_WORD=.4;
+const PASS='パス単（準2級プラス）', NOTE='自作ノート', BOOK='ひとつひとつわかりやすく。（準2級プラス）', HAND='手元の英文（参考書・学校の教科書など）', MIN_PER_WORD=.4;
 const SKILLS={vocab:'単語・語彙',grammar:'文法',reading:'リーディング',listening:'リスニング',writing:'ライティング',summary:'英文要約',mock:'実戦演習'};
 const MEASURED=['vocab','grammar','reading','listening','writing','summary'];
-const FILL=['reading','listening','writing','summary','grammar'];
-const BASE_W={reading:1.2,listening:1.2,writing:1,summary:1,grammar:.8};
+const BOOK_START=13, BOOK_LAST=46, BOOK_DUE='2027-01-14', PLAN_FROM='2026-12-25', NEW_END='2027-01-20', SCHOOL_DAYS=['2027-01-08'];
+const CHAPTERS=[{from:1,to:12,name:'1章 単語・熟語',skill:'vocab'},{from:13,to:25,name:'2章 文法',skill:'grammar'},{from:26,to:28,name:'3章 長文',skill:'reading'},{from:29,to:35,name:'4章 ライティング',skill:'writing'},{from:36,to:46,name:'5章 リスニング',skill:'listening'}];
+// 参考書の初期日程（T3〜T5は各章の予想テスト）
+const SCHEDULE={'2026-12-25':['13'],'2026-12-26':['14','15'],'2026-12-27':['16','17'],'2026-12-28':['18','19'],'2026-12-29':['20','21'],'2026-12-30':['22','23'],'2026-12-31':['24','25'],'2027-01-01':['26'],'2027-01-02':['27'],'2027-01-03':['28','T3'],'2027-01-04':['29','30'],'2027-01-05':['31','32'],'2027-01-06':['33','34','35'],'2027-01-09':['T4','36','37'],'2027-01-10':['38','39','40'],'2027-01-11':['41','42'],'2027-01-12':['43','44'],'2027-01-13':['45','46'],'2027-01-14':['T5']};
+const CAUSES=['知識不足','文法のミス','読み違い','時間不足','聞き取れない','うっかり','語数・形式'];
+const BASE_W={reading:1.2,listening:1.2,writing:1,summary:1};
 const TEST_FIELDS=[['vocab','大問1（語彙・熟語）',17],['reading','大問2・3（長文）',14],['listening','リスニング',30],['summary','英文要約',16],['writing','意見論述（英作文）',16],['grammar','うち「文法」の観点の点（要約＋英作文）',8]];
 const TAGS={vocab:['意味が出ない','熟語','似た単語','スペル'],grammar:['時制','関係詞','仮定法','分詞','接続詞'],reading:['時間不足','単語不足','内容一致','空所補充','長い文の構造'],listening:['速さ','聞き取れない音','選択肢の先読み','第1部','第2部'],writing:['理由が出ない','文法ミス','語数','構成'],summary:['要点選び','言いかえ','語数','文法ミス'],mock:['時間配分','集中力','見直し','マークミス']};
 const WS={new:'未学習',learning:'学習中',known:'覚えた',weak:'苦手'};
 const UND={4:'ばっちり',3:'だいたい',2:'あいまい',1:'むずかしい'};
 const DEFAULTS={
-  weekday:75, holiday:120, winterEnd:'2027-01-07', dayCaps:{'2026-12-31':60,'2027-01-01':60},
-  phaseEnds:['2026-12-27','2027-01-07','2027-01-15','2027-01-20'],
+  weekday:120, holiday:180, pace:{n:100,rest:[]}, dayType:{}, winterEnd:'2027-01-07', dayCaps:{'2027-01-07':0,'2027-01-08':0}, // 0分＝勉強を休む日
   rounds:{diag:'2025年度第3回',p1:'2025年度第2回',p2:'2025年度第1回',m1:'2026年度第1回',m2:'2026年度第2回'},
   sections:[400,400,400,200,200,100,35], message:'', auto:false
 };
 const SEC=[['単語編 重要度A',80],['単語編 重要度B',65],['単語編 重要度C',45],['熟語編 重要度A',80],['熟語編 重要度B',65],['会話表現編',55],['英作文編',60]];
 const SEC_ORDER=[0,3,6,1,4,5,2]; // 1周目の学習順（重要度の高い順）
-const PHASE=['実力診断・学習習慣の確立','基礎・語彙の集中強化','技能別演習','実戦演習・弱点補強','最終確認'];
+const PHASE=['参考書2章・文法','参考書3〜4章・長文と作文','参考書5章・リスニングと模試','弱点補強','本番形式・最終確認'], PHASE_ENDS=['2026-12-31','2027-01-07','2027-01-15','2027-01-20'];
 const DEF_MATERIALS=[
+  {id:'book',name:'Gakken『英検準２級プラスをひとつひとつわかりやすく。』',status:'owned',note:'ISBN 978-4-05-304396-2・全46セッション・模擬試験つき',u:0},
   {id:'pass',name:'旺文社『英検準2級プラス対策 重要度順パス単 新装版』',status:'owned',note:'収録1,735語',u:0},
   {id:'official',name:'英検公式サイトの過去問（準2級プラス）',status:'free',url:OFFICIAL,note:'問題・解答・リスニング音源',u:0},
   {id:'cand1',name:'旺文社『2026年度版 英検準2級プラス 全問題集』',status:'candidate',note:'過去問の回数や解説を増やしたくなったら検討',u:0},
-  {id:'cand2',name:'文法の問題集（書名未定）',status:'candidate',note:'診断で文法が弱いと分かったら検討',u:0}
+  {id:'cand2',name:'文法の問題集（書名未定）',status:'candidate',note:'参考書だけでは文法の練習が足りないと感じたら検討',u:0}
 ];
 
 /* =====================================================================
@@ -213,7 +217,8 @@ const str=(v,max=500)=>typeof v==='string'?v.slice(0,max):'';
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const TS=v=>int(v,0,4e12,0);
 
-function blank(){return{app:'moo-eiken',version:1,settings:clone(DEFAULTS),su:{},materials:clone(DEF_MATERIALS),gen:0,tasks:[],records:[],tests:[],words:{},log:[]}}
+const firstSessions=()=>({13:{s:'doing',u:1,t:'時制の基本'}});
+function blank(){return{app:'moo-eiken',version:3,sessions:firstSessions(),settings:clone(DEFAULTS),su:{},materials:clone(DEF_MATERIALS),gen:0,tasks:[],records:[],tests:[],words:{},log:[]}}
 
 // 読み込んだデータの型を必ず整える（壊れたファイルや他人のファイルへの備え）
 function sanitize(raw){
@@ -222,9 +227,11 @@ function sanitize(raw){
   S.weekday=int(r.weekday,15,600,S.weekday);S.holiday=int(r.holiday,15,600,S.holiday);
   if(isDate(r.winterEnd))S.winterEnd=r.winterEnd;
   if(isObj(r.dayCaps)){S.dayCaps={};for(const d in r.dayCaps)if(isDate(d))S.dayCaps[d]=int(r.dayCaps[d],0,600,60)}
-  if(validPhases(r.phaseEnds))S.phaseEnds=r.phaseEnds.slice();
   if(isObj(r.rounds))for(const k in S.rounds)if(str(r.rounds[k],40).trim())S.rounds[k]=str(r.rounds[k],40).trim();
   if(validSections(r.sections))S.sections=r.sections.slice();
+  if(isObj(r.pace)){const p=S.pace;p.n=int(r.pace.n,10,200,p.n);if(Array.isArray(r.pace.rest))p.rest=r.pace.rest.filter(isDate).slice(0,2)}if(isObj(r.dayType)){S.dayType={};for(const d in r.dayType)if(isDate(d)&&['school','off'].includes(r.dayType[d]))S.dayType[d]=r.dayType[d]}
+  s.version=[2,3].includes(raw.version)?raw.version:1;
+  if(isObj(raw.sessions)){s.sessions={};for(const k in raw.sessions){const n=Number(k),x=raw.sessions[k];if(Number.isInteger(n)&&n>=1&&n<=BOOK_LAST&&isObj(x))s.sessions[n]={s:['doing','done'].includes(x.s)?x.s:'none',u:TS(x.u),t:str(x.t,60)||undefined}}}
   S.message=str(r.message,200);S.auto=r.auto===true;
   if(isObj(raw.su))for(const k in S)s.su[k]=TS(raw.su[k]);
   const arr=(k,f)=>{const m=new Map();for(const x of Array.isArray(raw[k])?raw[k].slice(0,20000):[]){if(!isObj(x)||!/^[\w-]{1,80}$/.test(x.id))continue;const y=f(x);if(y){y.id=x.id;y.u=TS(x.u);if(x.del===true)y.del=true;m.set(y.id,y)}}return[...m.values()]};
@@ -232,16 +239,15 @@ function sanitize(raw){
   const mats=arr('materials',x=>({name:str(x.name,120),status:['owned','free','candidate'].includes(x.status)?x.status:'candidate',note:str(x.note,300),url:/^https:\/\//.test(x.url)?str(x.url,500):undefined}));
   if(mats.length)s.materials=mats;
   s.gen=TS(raw.gen);
-  s.tasks=arr('tasks',x=>isDate(x.date)&&SKILLS[x.skill]?{date:x.date,skill:x.skill,mat:str(x.mat,120),range:str(x.range,200),content:str(x.content),min:int(x.min,0,600,20),kind:['new','review','skill','diag','mock','fix','prep'].includes(x.kind)?x.kind:'skill',
-    from:int(x.from,1,TOTAL)||undefined,to:int(x.to,1,TOTAL)||undefined,status:['todo','done','dropped'].includes(x.status)?x.status:'todo',g:TS(x.g),fixed:x.fixed===true||undefined,manual:x.manual===true||undefined,hi:x.hi===true||undefined,orig:isDate(x.orig)?x.orig:undefined,why:str(x.why,120)||undefined}:null);
-  s.records=arr('records',x=>isDate(x.date)&&SKILLS[x.skill]?{date:x.date,skill:x.skill,mat:str(x.mat,120),range:str(x.range,200),min:int(x.min,0,1440,0),c:pair(x)?pair(x).c:null,t:pair(x)?pair(x).t:null,und:int(x.und,1,4),weak:str(x.weak,300),tags:Array.isArray(x.tags)?x.tags.filter(t=>typeof t==='string').slice(0,12).map(t=>t.slice(0,30)):[],memo:str(x.memo,1000),task:/^[\w-]{1,80}$/.test(x.task)?x.task:undefined,at:TS(x.at)}:null);
+  s.tasks=arr('tasks',x=>isDate(x.date)&&SKILLS[x.skill]?{date:x.date,skill:x.skill,mat:str(x.mat,120),range:str(x.range,200),content:str(x.content),min:int(x.min,0,600,20),kind:['new','review','skill','diag','mock','fix','prep','book','btest','focus','redo'].includes(x.kind)?x.kind:'skill',
+    ses:Array.isArray(x.ses)?x.ses.filter(n=>Number.isInteger(n)&&n>=BOOK_START&&n<=BOOK_LAST).slice(0,10):undefined,bt:['T3','T4','T5'].includes(x.bt)?x.bt:undefined,from:int(x.from,1,TOTAL)||undefined,to:int(x.to,1,TOTAL)||undefined,status:['todo','done','dropped'].includes(x.status)?x.status:'todo',g:TS(x.g),fixed:x.fixed===true||undefined,manual:x.manual===true||undefined,hi:x.hi===true||undefined,orig:isDate(x.orig)?x.orig:undefined,why:str(x.why,120)||undefined}:null);
+  s.records=arr('records',x=>isDate(x.date)&&SKILLS[x.skill]?{date:x.date,skill:x.skill,mat:str(x.mat,120),range:str(x.range,200),min:int(x.min,0,1440,0),c:pair(x)?pair(x).c:null,t:pair(x)?pair(x).t:null,und:int(x.und,1,4),weak:str(x.weak,300),tags:Array.isArray(x.tags)?x.tags.filter(t=>typeof t==='string').slice(0,12).map(t=>t.slice(0,30)):[],memo:str(x.memo,1000),ses:Array.isArray(x.ses)?x.ses.filter(n=>Number.isInteger(n)&&n>=BOOK_START&&n<=BOOK_LAST).slice(0,10):undefined,cause:Array.isArray(x.cause)?x.cause.filter(c=>CAUSES.includes(c)):[],wc:int(x.wc,1,500)||undefined,task:/^[\w-]{1,80}$/.test(x.task)?x.task:undefined,at:TS(x.at)}:null);
   s.tests=arr('tests',x=>{if(!isDate(x.date))return null;const sc={};for(const k of MEASURED){const p=isObj(x.sc)&&pair(x.sc[k]);if(p)sc[k]=p}return{date:x.date,name:str(x.name,80),kind:x.kind==='diag'?'diag':'mock',sc}});
   if(isObj(raw.words))for(const k in raw.words){const n=Number(k),w=raw.words[k];if(!Number.isInteger(n)||n<1||n>TOTAL||!isObj(w)||!WS[w.s])continue;
     s.words[n]={s:w.s,u:TS(w.u),f:isDate(w.f)?w.f:undefined,rv:Array.isArray(w.rv)?[...new Set(w.rv.filter(isDate))].sort().slice(-60):[],m:str(w.m,80)||undefined}}
   s.log=(Array.isArray(raw.log)?raw.log:[]).filter(x=>isObj(x)&&TS(x.at)).slice(-60).map(x=>({at:TS(x.at),text:str(x.text,300)}));
   return s;
 }
-function validPhases(p){return Array.isArray(p)&&p.length===4&&p.every(isDate)&&p[0]>=START&&p.every((d,i)=>!i||d>p[i-1])&&p[3]<=addDays(EXAM,-2)}
 function validSections(a){return Array.isArray(a)&&a.length===7&&a.every(n=>Number.isInteger(n)&&n>=1)&&a.reduce((x,y)=>x+y,0)===TOTAL}
 
 const touched=s=>s.records.length||s.tests.length||Object.keys(s.words).length||s.tasks.some(t=>t.u>0)||s.gen>1000;
@@ -272,22 +278,28 @@ function mergeState(a,b){
     if(w.s!=='new'){w.rv=[...new Set([...x.rv,...y.rv])].sort();const f=[x.f,y.f].filter(Boolean).sort()[0];if(f)w.f=f;w.rv=w.rv.filter(d=>d!==w.f)}
     if(!w.m)w.m=x.m||y.m;
     m.words[n]=w}
+  for(const n in b.sessions){const x=m.sessions[n],y=b.sessions[n];if(!x||y.u>x.u)m.sessions[n]={...y,t:y.t||(x&&x.t)}}
   // 記録が残っているタスクは必ず「完了」（片方の端末で日付を動かしても完了を失わない）
   const doneIds=new Set(m.records.filter(r=>!r.del&&r.task).map(r=>r.task));
   for(const t of m.tasks)if(doneIds.has(t.id)&&t.status!=='done')t.status='done';
   const seen=new Set();m.log=[...a.log,...b.log].filter(l=>{const k=l.at+l.text;return!seen.has(k)&&seen.add(k)}).sort((x,y)=>x.at-y.at).slice(-60);
+  sync(m);
   return{state:m,rep};
 }
 
 /* =====================================================================
    4. 計画エンジン
    ===================================================================== */
-const phaseList=st=>{const e=st.settings.phaseEnds;return PHASE.map((name,i)=>({name,from:i?addDays(e[i-1],1):START,to:i<4?e[i]:addDays(EXAM,-1)}))};
-const phaseOf=(st,d)=>{const p=phaseList(st),i=p.findIndex(x=>d<=x.to);return i<0?4:i};
-const isHoliday=(st,d)=>d<=st.settings.winterEnd||[0,6].includes(dow(d))||d==='2027-01-11';
-const cap=(st,d)=>st.settings.dayCaps[d]??(isHoliday(st,d)?st.settings.holiday:st.settings.weekday);
-const loadFactor=(st,d)=>[.8,1,1,1,.6][phaseOf(st,d)];
-const ceiling=(st,d)=>Math.round(cap(st,d)*(phaseOf(st,d)===4?.7:ORDER_MAX));
+const phaseList=()=>PHASE.map((name,i)=>({name,from:i?addDays(PHASE_ENDS[i-1],1):START,to:i<4?PHASE_ENDS[i]:addDays(EXAM,-1)}));
+const phaseOf=(st,d)=>{const i=phaseList().findIndex(x=>d<=x.to);return i<0?4:i};
+// 登校日かどうか：日ごとの指定がなければ SCHOOL_DAYS だけが登校日
+const isSchool=(st,d)=>st.settings.dayType[d]?st.settings.dayType[d]==='school':SCHOOL_DAYS.includes(d);
+const dayBase=(st,d)=>isSchool(st,d)?st.settings.weekday:st.settings.holiday;
+const cap=(st,d)=>st.settings.dayCaps[d]??dayBase(st,d);
+// 登校日は上限の少し手前まで入れて余裕を残す（120分なら105分）。登校しない日は設定どおり
+const target=(st,d)=>{const c=cap(st,d);return isSchool(st,d)?Math.min(c,Math.max(90,Math.round(c*.875))):c};
+const ceiling=(st,d)=>isSchool(st,d)?cap(st,d):Math.round(cap(st,d)*1.1);
+const sum1=(a,f)=>a.reduce((x,y)=>x+f(y),0);
 const secStart=(st,i)=>st.settings.sections.slice(0,i).reduce((a,b)=>a+b,1);
 const secOf=(st,n)=>{let e=0;for(let i=0;i<7;i++){e+=st.settings.sections[i];if(n<=e)return i}return 6};
 const studied=(st,n)=>!!st.words[n]&&st.words[n].s!=='new';
@@ -310,185 +322,207 @@ function accuracy(st,skill){
 function need(st,skill){const a=accuracy(st,skill);return!a||a.t<5?1:Math.min(1.8,Math.max(.6,1+(.7-a.rate)*1.5))}
 
 const past=r=>`公式過去問 ${r}`;
-function templates(st,skill,ph){
-  const R=st.settings.rounds,D=past(R.diag),A=past(R.p1),B=past(R.p2),T=(mat,range,content,min=25)=>({mat,range,content,min});
-  if(ph>=3)return{
-    reading:[T(past(R.m1),'間違えた大問の解き直し','正解の根拠になる文に線を引いてから答え直す',20),T(past(R.m2),'大問3','長文を1つ、本番の速さで読み直す',20)],
-    listening:[T(past(R.m1),'第1部・第2部の間違えた問題','原稿を見ながら聞き直し、声に出して重ねて読む',20),T(past(R.m1),'第2部 No.16〜30','選択肢の先読みだけを意識して通しで聞く',20)],
-    writing:[T(past(R.m1),'意見論述の書き直し','構成を「意見→理由2つ→まとめ」で見直し、50〜60語で清書',20),T(NOTE,'自分の型の確認','よく使う理由の表現を5つ言えるようにする',15)],
-    summary:[T(past(R.m1),'要約の書き直し','各段落の要点を1つずつ選び直し、25〜35語で清書',20),T(D,'要約（2回目）','時間を計って15分以内で書く',20)],
-    grammar:[T(NOTE,'作文で間違えた文法','まちがいを直した文を声に出して3回読む',15),T(past(R.m1),'読めなかった一文','主語・動詞を見つけて意味を取り直す',15)]
-  }[skill];
-  if(skill==='grammar'){const g=['時制・完了形','不定詞・動名詞','関係代名詞・関係副詞','受動態・助動詞','分詞・分詞構文','比較の表現','仮定法','接続詞（理由・結果・逆接）'];
-    return g.map(x=>T(`${NOTE}・過去問の英文`,x,'過去問の長文から例を2つ探して意味を確認し、同じ形で英文を3つ書く',20))}
-  if(ph<2)return{
-    reading:[T(D,'大問1の間違い直し','知らなかった語をノートに書き、文ごと読み直す',20),T(D,'大問2 A','空所の前後のつながりを確認して解き直す'),T(D,'大問2 B','空所の前後のつながりを確認して解き直す'),T(D,'大問3 A','設問の根拠になる文に線を引く'),T(D,'大問3 B','段落ごとに要点を日本語で1行にまとめる')],
-    listening:[T(D,'第1部 No.1〜8','聞き取れなかった所を原稿で確認し、音声に重ねて読む'),T(D,'第1部 No.9〜15','聞き取れなかった所を原稿で確認し、音声に重ねて読む'),T(D,'第2部 No.16〜23','「だれが・いつ・何を」をメモしながら聞く'),T(D,'第2部 No.24〜30','「だれが・いつ・何を」をメモしながら聞く')],
-    writing:[T(NOTE,'意見論述の型づくり','意見→理由2つ→まとめ、の書き出し表現を決める'),T(D,'意見論述の書き直し','決めた型を使って50〜60語で書き直す'),T(A,'意見論述','理由を2つ日本語でメモしてから50〜60語で書く'),T(B,'意見論述','理由を2つ日本語でメモしてから50〜60語で書く')],
-    summary:[T(D,'要約の文章','各段落の要点に線を引き、日本語で1行ずつまとめる'),T(D,'要約の書き直し','段落ごとの要点をつないで25〜35語で書く'),T(A,'要約','具体例を省き、25〜35語で書く')]
-  }[skill];
-  const out=[];
-  for(const r of[A,B]){
-    if(skill==='reading')out.push(T(r,'大問1（17問）','時間を計って解き、間違えた語を単語管理に「苦手」で登録',20),T(r,'大問2（6問）','時間を計って解き、根拠を確認'),T(r,'大問3（8問）','時間を計って解き、根拠を確認'));
-    if(skill==='listening')out.push(T(r,'第1部 No.1〜15','1回だけ聞いて解き、間違えた問題を原稿で確認'),T(r,'第2部 No.16〜30','1回だけ聞いて解き、間違えた問題を原稿で確認'));
-    if(skill==='writing')out.push(T(r,'意見論述','20分以内に50〜60語で書き、4つの観点（内容・構成・語い・文法）で見直す'));
-    if(skill==='summary')out.push(T(r,'要約','15分以内に25〜35語で書き、解答例と要点を比べる'));
-  }
-  return out;
+const isAuto=t=>!t.del&&!t.manual;
+
+/* ---- 参考書（全46セッション） ---- */
+const chapterOf=n=>CHAPTERS.find(c=>n>=c.from&&n<=c.to);
+const sesState=(st,n)=>st.sessions[n]?st.sessions[n].s:'none';
+const pad2=n=>String(n).padStart(2,'0');
+const sesLabel=(st,n)=>`セッション${pad2(n)}${st.sessions[n]&&st.sessions[n].t?`「${st.sessions[n].t}」`:''}`;
+const sesLeft=st=>{const r=[];for(let n=BOOK_START;n<=BOOK_LAST;n++)if(sesState(st,n)!=='done')r.push(n);return r};
+const sesDone=st=>BOOK_LAST-BOOK_START+1-sesLeft(st).length;
+function setSes(st,n,v){const x=st.sessions[n];if(!x||x.s!==v)st.sessions[n]={...(x||{}),s:v,u:Date.now()}}
+const bookSkill=u=>u[0]==='T'?CHAPTERS[+u[1]-1].skill:chapterOf(+u).skill;
+const testDone=(st,u)=>st.tasks.some(t=>!t.del&&t.kind==='btest'&&t.bt===u&&t.status==='done');
+// 残りの学習単位を本の順番で並べる（章の最後に予想テスト）
+function bookUnits(st){const r=[];for(let n=BOOK_START;n<=BOOK_LAST;n++){if(sesState(st,n)!=='done')r.push(String(n));const c=CHAPTERS.findIndex(c=>c.to===n)+1;if(c>=3&&!testDone(st,'T'+c))r.push('T'+c)}return r}
+// 完了したセッション・単語を、残っている予定から外す
+function sync(st){
+  const now=Date.now();
+  for(const t of st.tasks){if(t.del||t.status!=='todo')continue;
+    if(t.kind==='book'){const s=(t.ses||[]).filter(n=>sesState(st,n)!=='done'),range=s.map(n=>sesLabel(st,n)).join('・');
+      if(!s.length){t.status='dropped';t.why='このセッションは完了済み';t.u=now}else if(range!==t.range){t.ses=s;t.range=range;t.u=now}}
+    if(t.kind==='btest'&&testDone(st,t.bt)){t.status='dropped';t.why='この予想テストは完了済み';t.u=now}
+    if(t.kind==='new'&&t.from&&!newWordsIn(st,t).length){t.status='dropped';t.why='この範囲は学習済み';t.u=now}}
 }
+
+/* 遅れたときの組み直し：残りを1月14日までの日に、その日の時間に応じて均等に割る。
+   翌日に積み上げず、1日の個数は登校しない日3・登校日2まで。入らない分だけ1/16〜1/20へ */
+function relay(st,units,from,busy){
+  const q=units.slice(),out={},w=u=>['26','27','28'].includes(u)?1.4:1,dw=d=>isSchool(st,d)?.6:1,A=from<=BOOK_DUE?days(from,BOOK_DUE).filter(d=>!busy.has(d)):[];
+  A.forEach((d,i)=>{if(!q.length||cap(st,d)<30)return;const rest=A.slice(i).filter(x=>cap(st,x)>=30).reduce((a,x)=>a+dw(x),0),quota=q.reduce((a,u)=>a+w(u),0)*dw(d)/rest,mx=isSchool(st,d)?2:3;let a=0;const r=[];
+    while(q.length&&r.length<mx&&(!r.length||a+w(q[0])/2<=quota)){a+=w(q[0]);r.push(q.shift())}out[d]=r});
+  for(const d of from<='2027-01-20'?days(maxDate(from,'2027-01-16'),'2027-01-20'):[]){const k=isSchool(st,d)?1:2;if(q.length&&!busy.has(d))out[d]=q.splice(0,k)}
+  return{map:out,rest:q};
+}
+
+/* ---- 技能練習の内容（参考書・パス単・ノートだけで進める） ---- */
+const THEMES=['部活動は学校生活に必要か','紙の本と電子書籍のどちらがよいか','高校生はアルバイトをすべきか','外国語は早くから学ぶべきか','オンライン授業は増えるべきか','旅行は一人とグループのどちらがよいか','学校の制服は必要か'];
+function templates(skill,late){
+  const T=(mat,range,content)=>({mat,range,content});
+  if(late)return{
+    reading:[T(BOOK,'間違えた長文の読み直し','正解の根拠になる文に線を引いてから答え直す'),T(BOOK,'長文の時間を計って読む','1つの長文を止まらずに読み、段落ごとに要点を言う')],
+    listening:[T(BOOK,'間違えたリスニング問題','本文を見て確かめ、音声に重ねて読む'),T(PASS,'苦手単語の音声','本を見ずに聞き、意味をすぐ言う')],
+    writing:[T(NOTE,'意見論述の型の確認','「意見→理由2つ→まとめ」を50〜60語で書く'),T(NOTE,'作文の間違い直し','直した文を声に出して3回読む')],
+    summary:[T(BOOK,'要約の書き直し','段落ごとの要点を選び直し、25〜35語で清書する'),T(HAND,'25〜35語の要約','具体例を省いてまとめる')]
+  }[skill];
+  return{
+    reading:[T(PASS,'例文の精読','学習した範囲の例文で、主語・動詞に印をつけて意味を取る'),T(HAND,'短い英文を1つ','前から区切って読み、段落ごとの要点を日本語で1行にまとめる'),T(PASS,'例文の速読','1文3秒を目安に意味を取り、止まった文に印をつける'),T(HAND,'英文の読み直し','前回の英文を音読し、つなぎ言葉（however など）の働きを確かめる')],
+    listening:[1,26,51,76].map(a=>T(PASS,`会話表現編 ${a}〜${a+24}番目の音声`,'音声をまねして言い、聞き取れない音に印をつける')).concat([T(PASS,'学習した範囲の音声（聞き取り）','本を見ずに聞き、意味が浮かばない語に印をつける'),T(PASS,'学習した範囲の音声（書き取り）','1文ずつ止めて書き取り、本で確かめる')]),
+    writing:[T(NOTE,'意見論述の型づくり','「意見→理由2つ→まとめ」の書き出し表現を決める'),T(PASS,'英作文編 1〜35番目','使えそうな表現を選び、自分の文を書く')].concat(THEMES.map(x=>T(NOTE,`意見論述：${x}`,'理由を2つメモしてから書く。目標は50〜60語'))),
+    summary:[T(HAND,'要点の見つけ方','英文を1つ選び、各段落の一番大事な文に線を引く'),T(HAND,'言いかえの練習','大事な文を選び、別の単語や形で書きかえる'),T(HAND,'25〜35語の要約','具体例を省き、段落ごとの要点をつないで書く'),T(HAND,'要約の書き直し','前回の要約の語数と、抜けた要点を直す')]
+  }[skill];
+}
+const FOCUS={ // 1/17〜1/20 の重点（参考書の弱点補強。時間は休みの日／登校日）
+  '2027-01-17':[['grammar','文法・語彙の弱点補強','模試と参考書で間違えた文法を解き直し、苦手単語を例文で確認する',80,45]],
+  '2027-01-18':[['reading','リーディング・時間配分','大問ごとの目標時間を決め、参考書の長文を時間内に解く練習をする',80,45]],
+  '2027-01-19':[['writing','ライティングの集中演習','意見論述を50〜60語で書き、4つの観点（内容・構成・語い・文法）で見直す',45,25],['summary','英文要約の集中演習','25〜35語で要約し、抜けた要点を直す',35,20]],
+  '2027-01-20':[['listening','リスニング集中演習','参考書の5章と模試の音声を聞き直し、聞き取れなかった所を確かめる',80,50]]
+};
 
 const mk=o=>({status:'todo',u:0,...o});
-function fixedTasks(st,from){
-  const R=st.settings.rounds,p=phaseList(st),m=p[3],d0=maxDate(from,START),in4=n=>minDate(addDays(m.from,n),m.to),D=past(R.diag);
-  const f=(id,date,skill,mat,range,content,min,kind)=>mk({id:'fx-'+id,date,skill,mat,range,content,min,kind,fixed:true,g:0});
-  const out=[
-    f('diag-r',d0,'mock',D,'【実力診断】大問1〜3（31問）','今の力を知るためのテスト。分からない問題も印をつけて進む',45,'diag'),
-    f('diag-w',addDays(d0,1),'mock',D,'【実力診断】要約・意見論述','要約25〜35語、意見論述50〜60語。辞書なしで書く',40,'diag'),
-    f('diag-l',addDays(d0,1),'mock',D,'【実力診断】リスニング No.1〜30','公式サイトの音声を1回ずつ聞く',25,'diag'),
-    f('diag-c',addDays(d0,2),'mock',D,'【実力診断】答え合わせと得点入力','成績画面の「得点を入力」に記入すると、技能ごとの配分を調整できる',30,'diag'),
-    f('mock1',m.from,'mock',past(R.m1),'【模試1】通し（筆記85分＋リスニング約25分）','本番と同じ順番・時間で。途中で止めない',110,'mock'),
-    f('mock1-c',in4(1),'mock',past(R.m1),'【模試1】答え合わせ・解き直し','間違いの原因を「知識」「時間」「読み違い」に分ける',50,'fix'),
-    f('mock2-rw',in4(3),'mock',past(R.m2),'【模試2】リーディング・ライティング（85分）','時間配分を本番どおりに確認する',85,'mock'),
-    f('mock2-l',in4(4),'mock',past(R.m2),'【模試2】リスニング＋全体の解き直し','リスニング約25分のあと、間違いを確認',55,'mock'),
-    f('prep',p[4].to,'mock','受験票・持ち物','持ち物と会場の確認','受験票、本人確認書類、鉛筆・消しゴム、時計、会場への行き方と集合時刻',15,'prep')
-  ];
-  return out.filter(t=>t.id.startsWith('fx-diag')?d0<p[3].from:t.date>=from);
-}
-
-// from 以降の「動かしてよい」予定をまるごと組み立てる
-function buildFlex(st,from,g,keep){
-  const p=phaseList(st),list=days(maxDate(from,START),p[4].to),out=[],live=keep.filter(t=>t.status!=='dropped'&&!t.del);
-  const used=d=>live.concat(out).filter(t=>t.date===d).reduce((a,t)=>a+t.min,0);
-  const budget=d=>Math.max(0,Math.round(cap(st,d)*ORDER_FILL*loadFactor(st,d))-used(d));
-  const planned=new Set();live.filter(t=>t.kind==='new'&&t.status==='todo'&&t.from).forEach(t=>{for(let n=t.from;n<=t.to;n++)planned.add(n)});
-  const queue=[];for(const i of SEC_ORDER){const a=secStart(st,i);for(let n=a;n<a+st.settings.sections[i];n++)if(!studied(st,n)&&!planned.has(n))queue.push(n)}
-  const wEnd=minDate(addDays(p[2].from,4),p[2].to), lastNew=p[2].to;
-  const weights={};let sum=0;for(const k of FILL){weights[k]=BASE_W[k]*need(st,k);sum+=weights[k]}
-  const credit={},idx={};for(const k of FILL){credit[k]=weights[k]/sum*10;idx[k]={}}
-  for(const t of live)if(t.status==='done'&&t.kind==='skill'){const ph=Math.min(phaseOf(st,t.date),3),q=ph<2?'a':ph===2?'b':'c';if(idx[t.skill])idx[t.skill][q]=(idx[t.skill][q]||0)+1}
-  let k=0;const add=o=>out.push(mk({id:`g${g}-${o.date}-${k++}`,g,...o}));
-  list.forEach((d,i)=>{
-    const ph=phaseOf(st,d);let left=budget(d);if(left<10)return;
-    const hasReview=live.some(t=>t.date===d&&t.kind==='review');
-    const rev=hasReview||d===START||left<20?0:ph===4?20:queue.length?(need(st,'vocab')>1.1?15:10):20;
-    // 新しい単語：残り語数を日ごとの学習可能時間に比例させて配る
-    if(queue.length&&d<=lastNew){
-      const horizon=d<=wEnd?list.slice(i).filter(x=>x<=wEnd):[d],tot=horizon.reduce((a,x)=>a+cap(st,x)*loadFactor(st,x),0)||1;
-      let q=Math.ceil(queue.length*cap(st,d)*loadFactor(st,d)/tot/5)*5;
-      q=Math.min(q,Math.floor(cap(st,d)*ORDER_FILL*.45/MIN_PER_WORD/5)*5,Math.floor((left-rev)/MIN_PER_WORD/5)*5,queue.length);
-      while(q>=5&&queue.length){
-        const a=queue[0],s=secOf(st,a);let n=1;while(n<queue.length&&queue[n]===a+n&&secOf(st,queue[n])===s)n++;
-        let take=Math.min(q,n);if(n-take<10)take=n;
-        queue.splice(0,take);q-=take;const min=Math.max(5,Math.round(take*MIN_PER_WORD));left-=min;
-        add({date:d,skill:'vocab',kind:'new',mat:PASS,from:a,to:a+take-1,range:wordLabel(st,a,a+take-1),content:`新しい${take}語。意味がすぐ出ない語に印をつける`,min});
-        if(q<10)break;
-      }
-    }
-    if(rev&&left>=rev){add({date:d,skill:'vocab',kind:'review',mat:PASS,range:'復習リスト（苦手を優先）',content:'単語画面の復習リストを上から順に確認する',min:rev});left-=rev}
-    const usedSkill=new Set(live.filter(t=>t.date===d).map(t=>t.skill));
-    while(left>=15&&usedSkill.size<7){
-      const c=FILL.filter(s=>!usedSkill.has(s)).sort((a,b)=>credit[b]-credit[a])[0];if(!c)break;
-      const q=ph<2?'a':ph===2?'b':'c',tp=templates(st,c,ph),n=idx[c][q]||0,t=tp[n%tp.length],min=Math.min(t.min,left);
-      if(min<15)break;
-      idx[c][q]=n+1;usedSkill.add(c);left-=min;
-      for(const s of FILL)credit[s]+=weights[s]/sum*min;credit[c]-=min;
-      add({date:d,skill:c,kind:'skill',mat:t.mat,range:t.range+(n>=tp.length?`（${Math.floor(n/tp.length)+1}回目）`:''),content:t.content,min});
-    }
-  });
-  return{tasks:out,leftover:queue.length};
-}
-function firstPlan(st){const f=maxDate(today(),START);if(f>addDays(EXAM,-1))return;const fx=fixedTasks(st,f);st.gen=f===START?0:diff(START,f);st.tasks=fx.concat(buildFlex(st,f,st.gen,fx).tasks)}
-
-// 診断・記録の結果で配分を作り直す（完了・固定・手動の予定は残す）
-function regenerate(st,t=today()){
-  const n=clone(st),now=Date.now(),from=t<START?START:addDays(t,1);n.gen=now;
-  const keep=[];
-  for(const x of n.tasks){
-    if(x.del||x.status!=='todo'||x.fixed||x.manual)keep.push(x);
-    else if(x.date===t&&t>=START){x.g=now;x.u=now;keep.push(x)}
-    else if(x.date<t){x.status='dropped';x.why='配分の見直しで組み直し';x.u=now;keep.push(x)}
-  }
-  const b=buildFlex(n,from,now,keep);n.tasks=keep.concat(b.tasks);
-  return{state:n,leftover:b.leftover};
-}
-
-function score(st,t){
-  if(t.kind==='diag')return 100;if(t.kind==='mock')return 95;if(t.hi||t.manual)return 90;if(t.kind==='fix'||t.kind==='prep')return 85;
-  if(t.kind==='new')return t.from?SEC[secOf(st,t.from)][1]:65;if(t.kind==='review')return 10;
-  return 50*need(st,t.skill);
-}
 const newWordsIn=(st,t)=>{const r=[];if(t.from)for(let n=t.from;n<=t.to;n++)if(!studied(st,n))r.push(n);return r};
 const overdue=(st,t=today())=>st.tasks.filter(x=>!x.del&&x.status==='todo'&&x.date<t);
+const r5=n=>Math.round(n/5)*5;
 
-/* 遅れの自動修正。
-   ・未完了を優先度順に並べ、余裕のある日へ少しずつ配る（1日の上限を超えない）
-   ・1/16〜の実戦期間は優先度の高いものだけ、直前3日間には足さない
-   ・入りきらないときは短縮・分割・優先度の低い予定と交換、最後に見送り */
-function replan(st,mode='today',t=today()){
-  const n=clone(st),now=Date.now(),p=phaseList(n),from=maxDate(mode==='tomorrow'?addDays(t,1):t,START),ch=[],lim=addDays(p[4].from,-1);
-  const act=()=>n.tasks.filter(x=>!x.del&&x.status!=='dropped');
-  let pool=n.tasks.filter(x=>!x.del&&x.status==='todo'&&x.date<from);
-  const inPool=new Set(pool.map(x=>x.id));
-  const load=d=>act().filter(x=>x.date===d&&!inPool.has(x.id)).reduce((a,x)=>a+x.min,0);
-  const added={};
-  const room=d=>Math.min(ceiling(n,d)-load(d),30-(added[d]||0));
-  const range=s=>from>lim?[]:days(from,lim).filter(d=>phaseOf(n,d)<3||s>=60);
-  const move=(x,d,extra={})=>{const o=x.date;x.orig=x.orig||o;x.date=d;x.u=now;Object.assign(x,extra);inPool.delete(x.id);added[d]=(added[d]||0)+x.min;ch.push({a:'move',t:x,from:o,to:d,short:!!extra.why})};
-  const drop=(x,why)=>{x.status='dropped';x.why=why;x.u=now;inPool.delete(x.id);ch.push({a:'drop',t:x,from:x.date,why})};
-  // すでに学習済みの単語範囲は、今後の予定からも外す
-  for(const x of n.tasks)if(!x.del&&x.status==='todo'&&x.kind==='new'&&x.from&&!newWordsIn(n,x).length)drop(x,'この範囲は学習済み');
-  pool=pool.filter(x=>x.status==='todo').sort((a,b)=>score(n,b)-score(n,a)||a.date.localeCompare(b.date));
-  const swapped=new Set();
-  while(pool.length){
-    const x=pool.shift(),s=score(n,x);
-    if(x.kind==='review'){drop(x,'毎日の復習リストに自動で含まれる');continue}
-    if(x.kind==='prep'){if(from<EXAM)move(x,addDays(EXAM,-1));else drop(x,'試験日を過ぎた');continue}
-    if(x.kind==='diag'||x.kind==='mock'){
-      // 診断はすぐ、模試は直前期の前までの一番余裕のある日に。その日の軽い予定は他の日へ回す
-      if(x.kind==='diag'&&from>=p[3].from){drop(x,'模試で実力を確認する');continue}
-      // 直前期に模試を入れるのは、模試を1回も受けていない・予定もないときだけ
-      const other=act().some(y=>y!==x&&y.kind==='mock'&&!inPool.has(y.id));
-      const last=x.kind==='diag'?minDate(addDays(from,4),lim):other?lim:p[4].from;
-      let c=from>last?[]:days(from,last).filter(d=>!act().some(y=>y.date===d&&!inPool.has(y.id)&&(y.kind==='mock'||(x.kind==='mock'&&y.kind==='diag')))&&(added[d]||0)+x.min<=Math.max(cap(n,d),x.min));
-      if(x.kind==='mock')c.sort((a,b)=>Math.min(cap(n,b),x.min)-Math.min(cap(n,a),x.min)||a.localeCompare(b));
-      const d=c[0];if(!d){drop(x,'直前の最終確認を優先');continue}
-      move(x,d);
-      for(const y of act().filter(y=>y.date===d&&y.status==='todo'&&y!==x&&!inPool.has(y.id)&&!y.fixed&&!y.manual).sort((a,b)=>score(n,a)-score(n,b))){
-        if(load(d)<=ceiling(n,d))break;
-        if(swapped.has(y.id))continue;swapped.add(y.id);inPool.add(y.id);pool.push(y)}
-      pool.sort((a,b)=>score(n,b)-score(n,a)||a.date.localeCompare(b.date));continue;
-    }
-    if(x.kind==='new'&&x.from){
-      let ws=newWordsIn(n,x),part=0,orig=x.date;const pieces=[];
-      for(const d of range(s)){if(!ws.length)break;const c=Math.min(ws.length,Math.floor(room(d)/MIN_PER_WORD/5)*5);if(c<Math.min(10,ws.length)||room(d)<5)continue;
-        const seg=ws.splice(0,c),min=Math.max(5,Math.round(seg.length*MIN_PER_WORD));pieces.push({d,seg,min});added[d]=(added[d]||0)+min}
-      if(ws.length&&s>=60)for(const v of victims(n,range(s),s,inPool)){if(!ws.length)break;const c=Math.min(ws.length,Math.floor(v.min/MIN_PER_WORD));if(c<10&&c<ws.length)continue;
-        const d=v.date;drop(v,'より優先度の高い単語と交換');const seg=ws.splice(0,c);pieces.push({d,seg,min:Math.max(5,Math.round(seg.length*MIN_PER_WORD))})}
-      for(const q of pieces){const a=q.seg[0],b=q.seg[q.seg.length-1],o={from:a,to:b,range:wordLabel(n,a,b),content:`新しい${q.seg.length}語。意味がすぐ出ない語に印をつける`,min:q.min,date:q.d,orig:x.orig||orig,u:now,status:'todo'};
-        const y=part?{...x,...o,id:`${x.id}-${part}`.slice(0,80)}:Object.assign(x,o);if(part)n.tasks.push(y);else inPool.delete(x.id);part++;ch.push({a:'move',t:y,from:orig,to:q.d,split:pieces.length>1})}
-      if(ws.length){if(part){const y={...x,id:`${x.id}-r`.slice(0,80),from:ws[0],to:ws[ws.length-1],range:wordLabel(n,ws[0],ws[ws.length-1]),min:Math.max(5,Math.round(ws.length*MIN_PER_WORD)),date:orig,status:'todo'};n.tasks.push(y);drop(y,'重要度の高い範囲を優先')}else drop(x,'重要度の高い範囲を優先')}
-      continue;
-    }
-    const need1=Math.min(x.min,Math.max(15,Math.ceil(x.min*.6/5)*5)),rs=range(s);
-    let d=rs.find(d=>room(d)>=x.min);if(d){move(x,d);continue}
-    d=rs.find(d=>room(d)>=need1);if(d){move(x,d,{min:Math.floor(room(d)),why:'時間を短縮'});continue}
-    const v=s>=60&&victims(n,rs,s,inPool).find(v=>v.min>=need1);
-    if(v){const d=v.date,m=Math.min(x.min,v.min);drop(v,'より優先度の高い内容と交換');move(x,d,{min:m});continue}
-    drop(x,'残り日数と1日の上限を考えて見送り');
-  }
-  // 答え合わせは必ず本体のあとに。本体を見送ったら答え合わせも見送る
-  for(const [c,ids]of[['fx-mock1-c',['fx-mock1']],['fx-diag-c',['fx-diag-r','fx-diag-w','fx-diag-l']]]){
-    const x=n.tasks.find(y=>y.id===c),b=n.tasks.filter(y=>ids.includes(y.id)&&y.status!=='dropped');if(!x||x.status!=='todo')continue;
-    const last=b.map(y=>y.date).sort().pop(),prev=ch.findIndex(k=>k.t===x);
-    if(!last){if(prev>=0)ch.splice(prev,1);drop(x,'本体の演習を見送ったため')}
-    else if(x.date<last||(c==='fx-mock1-c'&&x.date===last)){const o=prev>=0?ch.splice(prev,1)[0].from:x.date;x.orig=x.orig||o;x.date=minDate(addDays(last,c==='fx-mock1-c'?1:0),addDays(EXAM,-1));x.u=now;ch.push({a:'move',t:x,from:o,to:x.date});
-      for(const y of act().filter(y=>y.date===x.date&&y.status==='todo'&&!y.fixed&&!y.manual).sort((a,b)=>score(n,a)-score(n,b))){
-        if(load(x.date)<=ceiling(n,x.date))break;const i=ch.findIndex(k=>k.t===y),f=i>=0?ch.splice(i,1)[0].from:y.date;drop(y,'演習の解き直しを優先');ch[ch.length-1].from=f}}
-  }
-  if(ch.length){const mv=ch.filter(c=>c.a==='move').length;n.log.push({at:now,text:`計画を修正：移動 ${mv}件、見送り ${ch.length-mv}件`})}
-  return{state:n,ch};
+/* 模試など日付の決まった予定。受けそびれたときは、間に合う範囲で次の日へ */
+function fixedTasks(st,from,keep){
+  const O=past(st.settings.rounds.m2),has=id=>keep.some(t=>t.id===id&&!t.del&&t.status!=='dropped'),done=id=>keep.some(t=>t.id===id&&t.status==='done'&&!t.del),at=id=>(keep.find(t=>t.id===id)||{}).date,out=[];
+  const f=(id,date,skill,mat,range,content,min,kind)=>{if(!has(id))out.push(mk({id,date,skill,mat,range,content,min,kind,fixed:true}))};
+  let m=maxDate(from,'2027-01-15');
+  if(has('x3-mock'))m=at('x3-mock');else if(m<='2027-01-20')f('x3-mock',m,'mock',BOOK,'参考書収録の模擬試験','本番と同じ順番で通して解く（筆記85分・リスニング約25分が目安）',110,'mock');else m=null;
+  if(m){const c=maxDate(maxDate(from,'2027-01-16'),addDays(m,1));if(c<='2027-01-22'&&c!=='2027-01-21')f('x3-mock-c',c,'mock',BOOK,'模擬試験の採点・弱点分析','成績画面に得点を入れ、間違いの原因を分ける',60,'fix')}
+  let o=maxDate(from,'2027-01-21');
+  if(has('x3-off'))o=at('x3-off');else if(o<='2027-01-22')f('x3-off',o,'mock',O,'公式の無料過去問・本番形式','英検公式サイトの問題を印刷し、筆記85分・リスニング約25分を通して解く',110,'mock');else o=null;
+  if(o){const c=maxDate(maxDate(from,'2027-01-22'),addDays(o,1));f('x3-off-c',c,'mock',O,'間違えた問題の再演習・技能別補強','得点を入れ、間違えた問題を解き直す',c==='2027-01-23'?25:60,'fix')}
+  f('x3-prep','2027-01-23','mock','受験票・持ち物','持ち物と会場の確認','受験票、本人確認書類、鉛筆・消しゴム、時計、会場への行き方と集合時刻',15,'prep');
+  return out.filter(t=>t.date>=from);
 }
-function victims(st,ds,s,inPool){const set=new Set(ds);return st.tasks.filter(v=>!v.del&&v.status==='todo'&&!v.fixed&&!v.manual&&!v.hi&&v.kind==='skill'&&!inPool.has(v.id)&&set.has(v.date)&&score(st,v)<s-10).sort((a,b)=>score(st,a)-score(st,b)||b.date.localeCompare(a.date))}
+
+// 新しい単語の1日の語数。休む日は復習だけ。1,735語が終わったあとも復習だけになる
+const paceOf=(st,d)=>st.settings.pace.rest.includes(d)||d>NEW_END?0:st.settings.pace.n;
+
+/* 計画を組み立てる。layout は {日付:[参考書の単位]}、keep は残す予定（完了・手動） */
+function buildPlan(st,from,g,keep,layout,bonus={}){
+  const out=[],live=keep.filter(t=>!t.del&&t.status!=='dropped'),fx=fixedTasks(st,from,keep);let k=0;
+  const add=o=>out.push(mk({id:`g${g}-${o.date}-${k++}`,g,...o})),all=(d)=>live.concat(fx).filter(t=>t.date===d);
+  for(const t of fx)t.g=g;
+  const planned=new Set();live.filter(t=>t.kind==='new'&&t.status==='todo'&&t.from).forEach(t=>{for(let n=t.from;n<=t.to;n++)planned.add(n)});
+  const queue=[];for(const i of SEC_ORDER){const a=secStart(st,i);for(let n=a;n<a+st.settings.sections[i];n++)if(!studied(st,n)&&!planned.has(n))queue.push(n)}
+  const today0=today(),firstToday=from===today0?Object.values(st.words).filter(w=>w.s!=='new'&&w.f===today0).length:0;
+  // 1/20までに終わらない分だけ「遅れ」とみなし、登校しない日に少しずつ足す
+  let behind=from>NEW_END?0:queue.length+firstToday-sum1(days(from,NEW_END).filter(d=>d!=='2027-01-15'&&cap(st,d)>=30),d=>paceOf(st,d));
+  const RL=['reading','listening'],WS=['writing','summary'],credit={},idx={};
+  for(const s of[...RL,...WS]){credit[s]=need(st,s)*(BASE_W[s]||1)+(bonus[s]||0);idx[s]={}}
+  for(const t of live)if(t.status==='done'&&t.kind==='skill'&&idx[t.skill]){const q=t.date>='2027-01-16'?1:0;idx[t.skill][q]=(idx[t.skill][q]||0)+1}
+  for(const d of from<EXAM?days(from,addDays(EXAM,-1)):[]){
+    const T=target(st,d),school=isSchool(st,d),ts=all(d),usedMin=sum1(ts,t=>t.min),mock=ts.some(t=>t.kind==='mock'),late=d>='2027-01-16',skills=new Set(ts.filter(t=>t.kind!=='book').map(t=>t.skill)),hasRev=ts.some(t=>t.kind==='review');
+    const review=m=>{if(!hasRev&&m>=5)add({date:d,skill:'vocab',kind:'review',mat:PASS,range:'復習リスト（苦手を優先）',content:'単語画面の復習リストを上から順に確認する。リストが空なら、今日の新しい語をもう一度見る',min:m})};
+    if(T<=0)continue;
+    if(mock){const l=T-usedMin;if(l>=50){review(30);if(!ts.some(t=>t.kind==='redo'))add({date:d,skill:'mock',kind:'redo',mat:ts.find(t=>t.kind==='mock').mat,range:'迷った問題の見直し',content:'解いたあと休憩してから、自信がなかった問題だけを確かめる',min:l-30})}else review(10);continue}
+    if(d==='2027-01-23'){
+      const c=Math.min(1,T/90);review(r5(30*c));
+      add({date:d,skill:'grammar',kind:'skill',mat:BOOK,range:'頻出事項の確認',content:'印をつけた文法と、作文・要約の型だけを見直す',min:Math.max(10,r5(20*c))});
+      add({date:d,skill:'listening',kind:'skill',mat:BOOK,range:'軽い音声練習',content:'一度解いた音声を聞き流し、耳を慣らす',min:10});continue;
+    }
+    let left=Math.max(0,T-usedMin);
+    // 1) パス単：新規と復習を分ける
+    const newToday=d===from?firstToday:0,goal=Math.min(paceOf(st,d),queue.length+newToday),rest=st.settings.pace.rest.includes(d),V=Math.min(T>=150?(rest?30:goal>=80?60:50):Math.min(35,r5(T*.5)),Math.max(left,10));let extra=0;
+    let q=queue.length?Math.max(0,goal-newToday-sum1(ts.filter(t=>t.kind==='new'&&t.status==='todo'),t=>t.to-t.from+1)):0;
+    if(q&&behind>0&&!school){extra=Math.min(15,behind);q+=extra;behind-=extra}
+    q=Math.min(q,queue.length,Math.max(0,Math.floor((V-5)/MIN_PER_WORD+extra)));let vm=0;
+    while(q>0&&queue.length){const a=queue[0],s=secOf(st,a);let n=1;while(n<q&&queue[n]===a+n&&secOf(st,queue[n])===s)n++;
+      queue.splice(0,n);q-=n;const min=Math.max(2,Math.round(n*MIN_PER_WORD));vm+=min;add({date:d,skill:'vocab',kind:'new',mat:PASS,from:a,to:a+n-1,range:wordLabel(st,a,a+n-1),content:`新しい${n}語。意味がすぐ出ない語に印をつける`,min})}
+    const doneV=sum1(ts.filter(t=>t.skill==='vocab'&&t.status==='done'),t=>t.min),rv=hasRev?0:Math.max(5,V+(extra?Math.round(extra*MIN_PER_WORD):0)-vm-doneV);review(rv);left-=vm+rv-(extra?Math.round(extra*MIN_PER_WORD):0);
+    // 2) 参考書・予想テスト、1/16以降は重点練習
+    const units=(layout[d]||[]).filter(u=>!live.some(t=>t.status==='todo'&&(t.kind==='book'&&(t.ses||[]).includes(+u)||t.kind==='btest'&&t.bt===u))),scale=Math.min(1,T/(school?105:180)),nU=units.length,ex=new Set(skills);
+    let bm=nU?r5(((school?{1:30,2:45,3:60}:{1:60,2:80,3:110})[nU]||(school?60:110))*scale):0;if(late&&nU)bm=r5(bm*.6);
+    if(nU){bm=Math.max(10*nU,Math.min(bm,Math.max(left,10*nU)));const each=Math.floor(bm/nU);let rest=bm;
+      const ses=units.filter(u=>u[0]!=='T').map(Number),groups=[];for(const n of ses){const g0=groups[groups.length-1];if(g0&&chapterOf(g0[0])===chapterOf(n))g0.push(n);else groups.push([n])}
+      const items=groups.map(g=>({k:'book',ses:g,n:g.length,o:g[0]})).concat(units.filter(u=>u[0]==='T').map(u=>({k:'btest',bt:u,n:1,o:CHAPTERS[+u[1]-1].to+.5}))).sort((a,b)=>a.o-b.o);
+      items.forEach((x,i)=>{const min=i===items.length-1?rest:each*x.n;rest-=min;const ch=x.k==='book'?chapterOf(x.ses[0]):CHAPTERS[+x.bt[1]-1];ex.add(ch.skill);
+        add(x.k==='book'?{date:d,skill:ch.skill,kind:'book',mat:BOOK,ses:x.ses,range:x.ses.map(n=>sesLabel(st,n)).join('・'),content:`${ch.name}。${sesState(st,x.ses[0])==='doing'?'進行中。続きから解き、':'説明を読んで解き、'}間違えた問題に印をつける`,min}
+          :{date:d,skill:ch.skill,kind:'btest',bt:x.bt,mat:BOOK,range:`第${x.bt[1]}章 予想テスト${x.bt==='T5'?'・総復習':''}`,content:'時間を意識して解き、正答数と問題数を記録する',min})});
+      left-=bm}
+    if(FOCUS[d]&&!ts.some(t=>t.kind==='fix'))for(const[s,range,content,a,b]of FOCUS[d]){if(ts.some(t=>t.kind==='focus'&&t.skill===s))continue;const m=Math.min(left,r5((school?b:a)*scale*(nU?.5:1)));if(m>=10){add({date:d,skill:s,kind:'focus',mat:BOOK,range,content,min:m});left-=m}ex.add(s)}
+    // 3) 間違い直し（登校しない日）
+    const redo=!school&&left>=30&&!ts.some(t=>t.kind==='redo')?10:0;
+    // 4) 残りを「読む・聞く」と「書く・要約」に約5:3で配る。正答率が低い技能ほど増やす
+    let F=left-redo;const pick=l=>l.filter(s=>!ex.has(s)).sort((a,b)=>credit[b]-credit[a])[0],a=pick(RL),b=pick(WS),wa=25*(a?need(st,a):0),wb=15*(b?need(st,b):0);
+    const put=(s,m)=>{const q=late?1:0,tp=templates(s,late),n=idx[s][q]||0,t=tp[n%tp.length];idx[s][q]=n+1;if(!ex.has(RL.includes(s)?RL.find(x=>x!==s):WS.find(x=>x!==s)))credit[s]-=m/10;add({date:d,skill:s,kind:'skill',...t,range:t.range+(n>=tp.length?`（${Math.floor(n/tp.length)+1}回目）`:''),min:m})};
+    for(const l of[RL,WS])if(!l.some(s=>ex.has(s)))for(const s of l)credit[s]+=need(st,s)*(l===RL?1.25:.75);
+    if(F>=10&&(a||b)){
+      if(a&&b&&F>=20){const m=Math.min(F-10,Math.max(10,r5(F*wa/(wa+wb))));put(a,m);put(b,F-m)}
+      else{const s=!b||a&&credit[a]>=credit[b]?a:b;put(s,F)}
+    }
+    if(redo){const s=nU?bookSkill(units[0]):'grammar';add({date:d,skill:s,kind:'redo',mat:BOOK,range:'間違えた問題の見直し',content:'前日までに印をつけた問題を解き直し、原因を一言で書く',min:redo})}
+  }
+  return{tasks:fx.concat(out),leftover:queue.length};
+}
+const layoutOf=(st,from)=>{const m={};for(const t of st.tasks)if(isAuto(t)&&t.status==='todo'&&t.date>=from&&['book','btest'].includes(t.kind))(m[t.date]=m[t.date]||[]).push(...(t.kind==='book'?t.ses.map(String):[t.bt]));return m};
+// 参考書の配置：最初は日程表どおり。遅れ・抜けがあるときだけ残りを均等に組み直す
+function bookLayout(st,from,initial){
+  const units=bookUnits(st),man=new Set(st.tasks.filter(t=>t.manual&&!t.del&&t.status==='todo'&&t.date>=from).flatMap(t=>t.kind==='book'?(t.ses||[]).map(String):t.kind==='btest'?[t.bt]:[])),need1=units.filter(u=>!man.has(u));
+  const kp=st.tasks.filter(t=>!(isAuto(t)&&t.status==='todo')),busy=new Set(fixedTasks(st,from,kp).concat(kp.filter(t=>!t.del&&t.status!=='dropped')).filter(t=>t.kind==='mock').map(t=>t.date)); // 模試の日には参考書を入れない
+  const cur=initial?SCHEDULE:layoutOf(st,from),has=new Set(Object.keys(cur).filter(d=>d>=from&&!busy.has(d)&&cap(st,d)>=30).flatMap(d=>cur[d]));
+  if(need1.every(u=>has.has(u))){const m={};for(const d in cur)if(d>=from&&!busy.has(d))m[d]=cur[d].filter(u=>need1.includes(u));return{map:m,rest:[],moved:false}}
+  return{...relay(st,need1,from,busy),moved:true};
+}
+
+function firstPlan(st){const f=maxDate(today(),PLAN_FROM);if(f>=EXAM)return;st.gen=100+diff(START,f);st.tasks=buildPlan(st,f,st.gen,[],bookLayout(st,f,true).map).tasks}
+
+/* 計画を from 以降で組み直す。完了・手動の予定と記録には触れない */
+function rebuild(st,from,opt={}){
+  const n=clone(st),now=Date.now(),ch=[];n.gen=now;sync(n);
+  const old=n.tasks.filter(t=>isAuto(t)&&t.status==='todo'),lay=bookLayout(n,from,opt.initial),bonus={};
+  const keep=n.tasks.filter(t=>!(isAuto(t)&&t.status==='todo')),late=n.tasks.filter(t=>!t.del&&t.manual&&t.status==='todo'&&t.date<from);
+  for(const t of old)if(t.date<from&&!opt.initial){
+    if(['book','btest'].includes(t.kind)||t.fixed)continue;
+    if(t.kind==='skill'&&t.date>=addDays(from,-7))bonus[t.skill]=(bonus[t.skill]||0)+t.min/10;
+    const why={new:'残りの語は、重要度の高い順にこれからの日へ入れ直し',review:'毎日の復習リストに自動で含まれる',redo:'次の「間違えた問題の見直し」で行う',focus:'残り日数に合わせて見送り'}[t.kind]||'これからの同じ技能の時間で優先して行う';
+    const x={...t,status:'dropped',why,u:now};keep.push(x);ch.push({a:'drop',t:x,from:t.date,why});
+  }
+  const b=buildPlan(n,from,now,keep.filter(t=>!late.includes(t)),lay.map,bonus);
+  if(opt.keepId){const x=old.find(t=>t.id===opt.keepId);if(x)keep.push(x)}
+  for(const t of b.tasks)t.u=t.fixed?now:0;
+  const ids=new Set(b.tasks.map(t=>t.id));n.tasks=keep.filter(t=>!ids.has(t.id)).concat(b.tasks);
+  // 手動の予定の遅れは、1日の上限を超えない最初の日へ。足りなければ技能練習を1つ外す
+  const load=d=>sum1(n.tasks.filter(t=>!t.del&&t.status!=='dropped'&&t.date===d),t=>t.min);
+  for(const x of late){let d=days(from,'2027-01-22').find(d=>load(d)-0+x.min<=ceiling(n,d)),v;
+    if(!d&&from<='2027-01-22')for(const e of days(from,'2027-01-22')){v=n.tasks.find(t=>isAuto(t)&&t.status==='todo'&&t.kind==='skill'&&t.date===e&&load(e)-t.min+x.min<=ceiling(n,e));if(v){d=e;break}}
+    const o=x.date;if(!d){x.status='dropped';x.why='1日の上限に入る日がないため見送り';x.u=now;ch.push({a:'drop',t:x,from:o,why:x.why});continue}
+    if(v){v.status='dropped';v.why='優先する予定と入れかえ';v.u=now;ch.push({a:'drop',t:v,from:v.date,why:v.why})}
+    x.orig=x.orig||o;x.date=d;x.u=now;ch.push({a:'move',t:x,from:o,to:d})}
+  if(!opt.initial){
+    const was={};for(const t of old){if(t.kind==='book')for(const s of t.ses)was[s]=t.date;if(t.kind==='btest')was[t.bt]=t.date;if(t.fixed)was[t.id]=t.date}
+    for(const t of b.tasks){const ks=t.kind==='book'?t.ses.map(String):t.kind==='btest'?[t.bt]:t.fixed?[t.id]:[],f=ks.map(k=>was[k]).filter(d=>d&&d!==t.date).sort()[0];if(f){t.orig=f;ch.push({a:'move',t,from:f,to:t.date})}}
+    for(const t of old)if(t.fixed&&!ids.has(t.id)){const x={...t,status:'dropped',why:'残り日数に合わせて見送り',u:now};n.tasks.push(x);ch.push({a:'drop',t:x,from:t.date,why:x.why})}
+  }
+  return{state:n,ch,leftover:b.leftover,rest:lay.rest};
+}
+const regenerate=(st,t=today())=>rebuild(st,maxDate(t,PLAN_FROM));
+function replan(st,mode='today',t=today()){
+  const from=maxDate(mode==='tomorrow'?addDays(t,1):t,PLAN_FROM);
+  if(from>=EXAM||!st.tasks.some(x=>!x.del&&x.status==='todo'&&x.date<from))return{state:clone(st),ch:[],leftover:0,rest:[]};
+  const r=rebuild(st,from),mv=r.ch.filter(c=>c.a==='move').length;
+  r.state.log.push({at:Date.now(),text:`計画を修正：移動 ${mv}件、組み入れ・見送り ${r.ch.length-mv}件`});return r;
+}
+
+/* v1・v2 → v3：記録・単語・得点・完了した予定・手動の予定はそのまま。
+   まだ終わっていない自動作成の予定だけを、12/25再構成の計画に入れかえる */
+function migrate(st,keepId){
+  if(st.version>=3)return st;
+  const n=clone(st),t=today();n.version=3;
+  n.materials=n.materials.filter(m=>m.id!=='book');n.materials.unshift(clone(DEF_MATERIALS[0]));
+  if(!n.su.weekday||n.settings.weekday<90||n.settings.weekday>120)n.settings.weekday=DEFAULTS.weekday;
+  n.settings.holiday=DEFAULTS.holiday;n.settings.dayCaps=n.su.dayCaps?{...DEFAULTS.dayCaps,...n.settings.dayCaps}:{...DEFAULTS.dayCaps};
+  const s=n.sessions[13]||{s:'doing',u:1};n.sessions[13]={...s,s:s.s==='none'?'doing':s.s,t:!s.t||s.t==='時制'?'時制の基本':s.t};
+  if(!touched(st)){firstPlan(n);return n}
+  if(t>=EXAM)return n;
+  n.tasks=n.tasks.filter(x=>x.manual||x.status==='done'||x.del);
+  const kp=st.tasks.find(x=>x.id===keepId&&x.status==='todo'),r=rebuild(n,maxDate(t,PLAN_FROM),{initial:true}).state;if(kp&&!r.tasks.some(x=>x.id===kp.id))r.tasks.push({...kp,manual:true,date:t});
+  r.log.push({at:Date.now(),text:'計画を全面的に再構成（参考書は1/15までに46まで、公式の過去問は1/21）'});return r;
+}
 
 /* =====================================================================
    5. 単語
@@ -525,7 +559,8 @@ const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 const hm=m=>m<60?`${m}<small>分</small>`:`${Math.floor(m/60)}<small>時間</small>${m%60?`${m%60}<small>分</small>`:''}`;
 const hmText=m=>hm(m).replace(/<\/?small>/g,'');
-function streak(){const s=new Set(recs().filter(r=>r.min>0).map(r=>r.date));let d=today(),n=0;if(!s.has(d))d=addDays(d,-1);while(s.has(d)){n++;d=addDays(d,-1)}return n}
+function streak(){const s=new Set(recs().filter(r=>r.min>0).map(r=>r.date));let d=today(),n=0;const off=x=>x>=PLAN_FROM&&cap(S,x)===0; // 休む日は連続を切らない
+  if(!s.has(d))d=addDays(d,-1);while(s.has(d)||off(d)){if(s.has(d))n++;d=addDays(d,-1)}return n}
 function overall(){const a=S.tasks.filter(t=>!t.del&&t.status!=='dropped'),D=sum(a.filter(t=>t.status==='done'),t=>t.min),T=sum(a,t=>t.min);return pct(D,T)}
 function weakSkills(){return MEASURED.map(k=>({k,a:accuracy(S,k)})).filter(x=>x.a&&x.a.t>=5).sort((x,y)=>x.a.rate-y.a.rate)}
 
@@ -563,6 +598,17 @@ function taskRow(t,o={}){
   <div class="mins num">${t.min}分<small>${r?`実際 ${r.min}分`:'予定'}</small></div></div>`;
 }
 
+const SS={none:'未着手',doing:'進行中',done:'完了'};
+function bookCard(){
+  const cur=sesLeft(S)[0],done=sesDone(S),all=BOOK_LAST-BOOK_START+1,t=today(),due=Object.keys(SCHEDULE).filter(d=>d<=t).flatMap(d=>SCHEDULE[d]).filter(u=>u[0]!=='T').length;
+  return `<section class="card"><div class="row between"><h2>参考書</h2>${cur?`<span class="tag">${sesState(S,cur)==='doing'?'進行中':'次に学習'}</span>`:'<span class="tag">完了</span>'}</div><p>${cur?`<strong>${esc(sesLabel(S,cur))}</strong><br><span class="sub">${chapterOf(cur).name}</span>`:'46まですべて終わりました。'}</p><div class="meter mt-s"><i style="width:${pct(done,all)}%"></i></div><p class="sub mt-s">完了 ${done} / ${all}セッション　残り${all-done}</p>${t>=PLAN_FROM&&t<EXAM?`<p class="sub">最初の日程表では、今日までに${due}セッション</p>`:''}<button class="btn small mt-s" data-act="ses-list">セッション一覧</button></section>`;
+}
+function sesSheet(){
+  const plan=n=>S.tasks.find(t=>!t.del&&t.status==='todo'&&t.kind==='book'&&(t.ses||[]).includes(n));
+  sheet('参考書のセッション',`<p class="sub">01〜12（単語・熟語）はパス単で学習するため、計画に入れず、完了にも数えていません。</p>${CHAPTERS.slice(1).map((c,i)=>{const T=S.tasks.filter(t=>!t.del&&t.kind==='btest'&&t.bt==='T'+(i+2)&&t.status!=='dropped')[0];return`<h3 class="mt">${c.name}</h3><div class="list">${Array.from({length:c.to-c.from+1},(_,k)=>c.from+k).map(n=>{const p=plan(n);return`<button class="block" style="grid-template-columns:1fr auto 24px;border-bottom:0" data-act="ses" data-v="${n}"><span><strong>${esc(sesLabel(S,n))}</strong>${p?`<br><span class="sub">${fmt(p.date)}の予定</span>`:sesState(S,n)!=='done'?'<br><span class="sub">予定に未登録</span>':''}</span><span class="tag ${sesState(S,n)==='none'?'w':''}">${SS[sesState(S,n)]}</span>${icon('next')}</button>`}).join('')}${T?`<div class="row between"><span><strong>${esc(T.range)}</strong><br><span class="sub">${fmt(T.date)}${T.status==='done'?'':'の予定'}</span></span><span class="tag ${T.status==='done'?'':'w'}">${T.status==='done'?'完了':'未着手'}</span></div>`:''}</div>`}).join('')}`);
+}
+function sesEdit(n){formCtx={n};sheet(`セッション${pad2(n)}`,`<form id="ef"><p class="sub">${chapterOf(n).name}</p><div class="f">状態${chips('ses',Object.entries(SS),sesState(S,n))}</div><label class="f">内容（目次の見出し。任意）<input name="t" maxlength="60" value="${esc(S.sessions[n]?S.sessions[n].t:'')}"></label><button class="btn main full mt">保存</button></form>`)}
+
 const WORDS=['短い時間でも、手をつけた日は前に進んでいる。','分からなかった問題は、伸びる場所が見つかったということ。','まず単語を10語。始めれば続けやすくなる。','リスニングは、同じ音声を何度も聞くほど聞き取れるようになる。','完璧より、毎日少しずつ。','間違えた理由を一言メモすると、次に生きる。','疲れた日は復習だけでも大丈夫。','昨日より1つ多く覚えられたら十分。','長文は、根拠の文を見つけるゲームではなく練習。線を引いて読もう。','作文は型が決まると楽になる。','できた所も記録しておこう。'];
 function phrase(){
   if(S.settings.message)return S.settings.message;
@@ -584,16 +630,16 @@ function vHome(){
   else if(left>0){
     const show=t<START?tasksOn(START):ts;
     h+=`<section class="card"><div class="row between"><h2>${t<START?`初日（${md(START)}）の予定`:'今日やること'}</h2>${T?`<strong class="num">達成率 ${pct(D,T)}%</strong>`:''}</div>${T?`<div class="meter" style="margin:6px 0 4px"><i style="width:${pct(D,T)}%"></i></div><p class="sub">${done.length}/${ts.length}件　予定${T}分</p>`:''}
-    ${show.length?show.map(x=>taskRow(x)).join(''):'<p class="none">今日の予定はありません。余裕があれば単語の復習リストへ。</p>'}
+    ${show.length?show.map(x=>taskRow(x)).join(''):cap(S,t)===0?'<p class="none">今日は勉強を休む日です。</p>':'<p class="none">今日の予定はありません。余裕があれば単語の復習リストへ。</p>'}
     ${ts.length&&done.length===ts.length?'<p class="notice ok" style="margin:12px 0 0">今日の予定はすべて終わりました。</p>':''}
     ${ts.length>done.length&&!od.length?'<button class="btn small mt-s" data-act="replan" data-v="tomorrow">今日の残りを別の日に回す</button>':''}</section>`;
   }
-  if(!tests().some(x=>x.kind==='diag')&&t>=addDays(START,2)&&left>8)h+=`<div class="notice">実力診断の得点がまだ入っていません。入力すると技能ごとの配分を調整できます。<br><button class="btn" data-act="test" data-v="diag">得点を入力</button></div>`;
   const lastBk=bk?diff(new Date(bk+9*3600e3).toISOString().slice(0,10),t):null;
   if(r.length>=3&&(lastBk===null||lastBk>=7))h+=`<div class="notice">${lastBk===null?'まだバックアップがありません':`最後のバックアップから${lastBk}日たちました`}。<br><button class="btn" data-act="settings" data-v="data">バックアップする</button></div>`;
   h+=`<section class="stats"><div class="stat"><span class="sub">累計学習時間</span><b>${hm(sum(r,x=>x.min))}</b></div><div class="stat"><span class="sub">連続学習</span><b>${streak()}<small>日</small></b></div>
   <div class="stat"><span class="sub">全体進捗（計画の完了分）</span><b>${overall()}<small>%</small></b></div><div class="stat"><span class="sub">単語 1周目</span><b>${wordStats(S).newAll}<small>/${TOTAL}語</small></b></div></section>
-  <section class="card"><h2>苦手分野</h2>${ws.length?`<div class="list">${ws.slice(0,2).map(x=>`<div class="row between"><span>${SKILLS[x.k]}</span><strong>正答率 ${pct(x.a.c,x.a.t)}%</strong></div>`).join('')}</div>${ws.length<6?'<p class="sub">まだ測っていない技能があります。</p>':''}`:'<p class="none">未測定です。実力診断か、正答数の入った記録があると表示されます。</p>'}</section>
+  ${bookCard()}
+  <section class="card"><h2>苦手分野</h2>${ws.length?`<div class="list">${ws.slice(0,2).map(x=>`<div class="row between"><span>${SKILLS[x.k]}</span><strong>正答率 ${pct(x.a.c,x.a.t)}%</strong></div>`).join('')}</div>${ws.length<6?'<p class="sub">まだ測っていない技能があります。</p>':''}`:'<p class="none">未測定です。正答数の入った記録か、模試の得点があると表示されます。</p>'}</section>
   <section class="card"><h2>今日のひとこと</h2><p>${esc(phrase())}</p></section>`;
   return h;
 }
@@ -604,18 +650,19 @@ function vPlan(){
   const fut=S.tasks.filter(x=>!x.del&&x.status==='todo'&&x.date>=t),tot=sum(fut,x=>x.min),mx=Math.max(1,...Object.keys(SKILLS).map(k=>sum(fut.filter(x=>x.skill===k),x=>x.min)));
   const left=new Set();fut.filter(x=>x.kind==='new'&&x.from).forEach(x=>{for(let n=x.from;n<=x.to;n++)left.add(n)});
   let un=0;for(let n=1;n<=TOTAL;n++)if(!studied(S,n)&&!left.has(n))un++;
-  const diag=tests().some(x=>x.kind==='diag'),od=overdue(S);
+  const diag=weakSkills().length,od=overdue(S),sesPlan=new Set(fut.filter(x=>x.kind==='book').flatMap(x=>x.ses||[])),sesUn=sesLeft(S).filter(n=>!sesPlan.has(n)&&!od.some(x=>(x.ses||[]).includes(n))).length;
   return `${od.length&&t<EXAM?`<div class="notice"><strong>未完了 ${od.length}件</strong>（${sum(od,x=>x.min)}分）<br><button class="btn main" data-act="replan">計画を直す</button></div>`:''}
-  <section class="card"><h2>これからの配分</h2><p class="sub">${diag?'実力診断と学習記録をもとに調整できます。':'いまは仮の計画です。実力診断の得点を入れると調整できます。'}</p>
+  <section class="card"><h2>これからの配分</h2><p class="sub">${diag?'学習記録の正答数と模試の得点をもとに調整できます。':'標準の配分です。学習記録に正答数を入れると、弱い技能に合わせて調整できます。'}</p>
   ${Object.keys(SKILLS).map(k=>{const m=sum(fut.filter(x=>x.skill===k),x=>x.min);return`<div class="bar-row"><span>${SKILLS[k]}</span><div class="meter" style="background:none"><i style="width:${m/mx*100}%"></i></div><span class="num">${hmText(m)}</span></div>`}).join('')}
-  <p class="sub mt-s">残りの予定は合計 ${hmText(tot)}。${un?`予定に入っていない新しい単語が${un}語あります。`:''}</p>
+  <p class="sub mt-s">残りの予定は合計 ${hmText(tot)}。${un?`予定に入っていない新しい単語が${un}語あります（重要度の低い範囲）。設定で1日の語数（今は${S.settings.pace.n}語）を増やすと減らせます。`:''}${sesUn?`予定に入っていないセッションが${sesUn}個あります。`:''}</p>
   <div class="two mt"><button class="btn" data-act="regen">配分を見直す</button><button class="btn" data-act="add-task">予定を追加</button></div></section>
+  ${bookCard()}
   <div class="seg">${[['week','7日間'],['all','全期間'],['past','過ぎた日']].map(([k,l])=>`<button data-act="plan-view" data-v="${k}" aria-pressed="${planView===k}">${l}</button>`).join('')}</div>
   ${ds.length?ds.map(d=>{
     const all=S.tasks.filter(x=>!x.del&&x.date===d),ts=tasksOn(d),dr=all.filter(x=>x.status==='dropped'),T=sum(ts,x=>x.min),R=sum(recs().filter(r=>r.date===d),r=>r.min),i=p.findIndex(x=>x.from===d);
     return `${i>=0||d===ds[0]&&planView!=='past'?`<h3 style="margin:18px 0 8px">${p[phaseOf(S,d)].name}<span class="sub">　${md(p[phaseOf(S,d)].from)}〜${md(p[phaseOf(S,d)].to)}</span></h3>`:''}
-    <section class="card day"><div class="row between"><h2>${fmt(d)}${d===t?' <span class="tag">今日</span>':''}</h2><button class="btn small" data-act="day-cap" data-v="${d}" aria-label="${fmt(d)}の学習できる時間を変更">上限 ${cap(S,d)}分</button></div><p class="sub">予定 ${T}分　実際 ${d>t?'—':R+'分'}</p>${ts.map(x=>taskRow(x,{edit:1})).join('')||'<p class="none">予定なし</p>'}
-    ${dr.length?`<details><summary>見送った予定 ${dr.length}件</summary>${dr.map(x=>`<div class="row between" style="padding:6px 0"><span>${esc(x.range)}<br><span class="sub">${esc(x.why||'')}</span></span><button class="btn small" data-act="edit-task" data-id="${esc(x.id)}">戻す</button></div>`).join('')}</details>`:''}</section>`}).join(''):'<p class="none card">表示する日がありません。</p>'}
+    <section class="card day"><div class="row between"><h2>${fmt(d)}${d===t?' <span class="tag">今日</span>':''}</h2><button class="btn small" data-act="day-cap" data-v="${d}" aria-label="${fmt(d)}の学習できる時間を変更">${cap(S,d)===0?'勉強なし':`${isSchool(S,d)?'登校日':'登校なし'} ${cap(S,d)}分`}</button></div><p class="sub">予定 ${T}分　実際 ${d>t?'—':R+'分'}</p>${ts.map(x=>taskRow(x,{edit:1})).join('')||'<p class="none">予定なし</p>'}
+    ${dr.length?`<details><summary>組み直した・見送った予定 ${dr.length}件</summary>${dr.map(x=>`<div class="row between" style="padding:6px 0"><span>${esc(x.range)}<br><span class="sub">${esc(x.why||'')}</span></span>${['new','review','redo','book','btest'].includes(x.kind)?'':`<button class="btn small" data-act="edit-task" data-id="${esc(x.id)}">戻す</button>`}</div>`).join('')}</details>`:''}</section>`}).join(''):'<p class="none card">表示する日がありません。</p>'}${planView==='all'||planView==='week'&&t<=EXAM&&diff(base,EXAM)<=6?`<section class="card day"><h2>${fmt(EXAM)}${t===EXAM?' <span class="tag">今日</span>':''}</h2><p><strong>一次試験 当日</strong></p><p class="sub">持ち物と集合時刻を確認し、苦手単語と作文の型だけを見直す。</p></section>`:''}
   <section class="card"><h2>計画の変更履歴</h2>${S.log.length?`<div class="list">${S.log.slice(-8).reverse().map(l=>`<div><span class="sub">${md(new Date(l.at+9*3600e3).toISOString().slice(0,10))}</span>　${esc(l.text)}</div>`).join('')}</div>`:'<p class="none">まだ変更はありません。</p>'}</section>`;
 }
 
@@ -666,21 +713,24 @@ function spark(k){
 }
 function parts(t){const s=t.sc,g=(...k)=>k.every(x=>s[x])?{c:sum(k,x=>s[x].c),t:sum(k,x=>s[x].t)}:null;return[['リーディング',g('vocab','reading'),'--s1'],['リスニング',g('listening'),'--s2'],['ライティング',g('summary','writing'),'--s3']]}
 function chartTests(){
-  const v=tests();if(!v.length)return'<p class="none">未測定です。実力診断や模試の得点を入れると表示されます。</p>';
+  const v=tests();if(!v.length)return'<p class="none">未測定です。模試の得点を入れると表示されます。</p>';
   const X=i=>v.length<2?PL+(W-PL-PR)/2:PL+22+(W-PL-PR-44)*i/(v.length-1),Y=p=>PT+(H-PT-PB)*(1-p.c/p.t),step=Math.ceil(v.length/6);
   return `<div class="legend">${parts(v[0]).map(p=>`<span><i class="dot" style="background:var(${p[2]})"></i>${p[0]}</span>`).join('')}</div><div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="模擬試験の得点率の推移">${gridY(100,x=>x+'%')}${[0,1,2].map(j=>{const q=v.map((t,i)=>({i,p:parts(t)[j][1]})).filter(x=>x.p),c=`var(${parts(v[0])[j][2]})`;return`<polyline points="${q.map(x=>X(x.i)+','+Y(x.p)).join(' ')}" fill="none" stroke="${c}" stroke-width="2"/>${q.map(x=>`<circle cx="${X(x.i)}" cy="${Y(x.p)}" r="5" fill="${c}" stroke="var(--card)" stroke-width="2"/>`).join('')}`}).join('')}${v.map((t,i)=>`${i%step===0?`<text x="${X(i)}" y="${H-7}" text-anchor="middle">${md(t.date)}</text>`:''}<rect x="${X(i)-22}" y="0" width="44" height="${H}" fill="transparent" data-tip="${md(t.date)}　${parts(t).map(p=>`${p[0].slice(0,3)}${p[1]?pct(p[1].c,p[1].t)+'%':'未測定'}`).join('／')}"/>`).join('')}</svg><p class="tip sub">点に触れると得点率が出ます</p></div>
   <div class="list">${v.slice().reverse().map(t=>`<div class="row between"><div><strong>${esc(t.name)}</strong><br><span class="sub">${fmt(t.date)}　${parts(t).map(p=>`${p[0]} ${p[1]?p[1].c+'/'+p[1].t:'未測定'}`).join('、')}</span></div><button class="btn small" data-act="test-edit" data-id="${esc(t.id)}">直す</button></div>`).join('')}</div>`;
 }
 function vScore(){
   const t=today(),e=minDate(maxDate(t,addDays(START,6)),EXAM),ds=range14?days(maxDate(START,addDays(e,-13)),e):days(START,EXAM),w=wordStats(S);
-  const mats={};for(const x of S.tasks)if(!x.del&&x.status!=='dropped'&&x.mat!==PASS&&x.kind!=='prep'){const m=mats[x.mat]=mats[x.mat]||[0,0];m[1]+=x.min;if(x.status==='done')m[0]+=x.min}
+  const mats={};for(const x of S.tasks)if(!x.del&&x.status!=='dropped'&&x.mat!==PASS&&x.mat!==BOOK&&x.kind!=='prep'){const m=mats[x.mat]=mats[x.mat]||[0,0];m[1]+=x.min;if(x.status==='done')m[0]+=x.min}
   return `<section class="card"><h2>日別学習時間</h2><div class="seg"><button data-act="r14" data-v="1" aria-pressed="${range14}">直近2週間</button><button data-act="r14" data-v="" aria-pressed="${!range14}">全期間</button></div>${chartDaily(ds)}</section>
   <section class="card"><h2>累計学習時間</h2>${chartCum()}</section>
   <section class="card"><h2>模擬試験の得点</h2>${chartTests()}<button class="btn main full mt" data-act="test">得点を入力</button><p class="sub mt-s">得点率はそのままの正答割合です。英検CSEスコアや合否の予測ではありません。</p></section>
   <section class="card"><h2>技能別正答率</h2><p class="sub">直近の約30問分から計算</p>${MEASURED.map(k=>{const a=accuracy(S,k);return barRow(SKILLS[k],a?a.c:0,a?a.t:0)}).join('')}</section>
   <section class="card"><h2>苦手分野の推移</h2><p class="sub" style="margin-bottom:8px">技能ごとの正答率（下の線が0%、上の線が100%）</p><div class="multi">${MEASURED.map(spark).join('')}</div>${tagRank()}</section>
-  <section class="card"><h2>教材の進捗</h2>${barRow('パス単 1周目',w.newAll,TOTAL,`${w.newAll}語`)}${barRow('パス単 覚えた',w.known,TOTAL,`${w.known}語`)}${Object.entries(mats).map(([k,m])=>barRow(k,m[0],m[1]).replace('bar-row','bar-row wide')).join('')}<p class="sub mt-s">パス単以外は、計画した時間のうち完了した割合です。</p></section>`;
+  ${causeCard()}${writeCard()}
+  <section class="card"><h2>教材の進捗</h2>${barRow('参考書',sesDone(S),BOOK_LAST-BOOK_START+1,`${sesDone(S)}/${BOOK_LAST-BOOK_START+1}`)}${barRow('パス単 1周目',w.newAll,TOTAL,`${w.newAll}語`)}${barRow('パス単 覚えた',w.known,TOTAL,`${w.known}語`)}${Object.entries(mats).map(([k,m])=>barRow(k,m[0],m[1]).replace('bar-row','bar-row wide')).join('')}<p class="sub mt-s">参考書とパス単以外は、計画した時間のうち完了した割合です。</p></section>`;
 }
+function causeCard(){const c={};for(const r of recs())for(const x of r.cause||[])c[x]=(c[x]||0)+1;const v=Object.entries(c).sort((a,b)=>b[1]-a[1]);return`<section class="card"><h2>間違えた原因</h2>${v.length?v.map(([k,n])=>barRow(k,n,v[0][1],n+'回')).join(''):'<p class="none">まだ記録がありません。記録するときに原因を選ぶと、多い順に表示されます。</p>'}</section>`}
+function writeCard(){const l=recs().filter(r=>['writing','summary'].includes(r.skill)).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at),g=k=>l.filter(r=>r.skill===k);return`<section class="card"><h2>ライティング・要約の記録</h2>${l.length?`<p>${['writing','summary'].map(k=>`${SKILLS[k]} <strong>${g(k).length}回</strong>（${sum(g(k),r=>r.min)}分）`).join('<br>')}</p><div class="list mt-s">${l.slice(0,6).map(r=>`<div><span class="tag">${SKILLS[r.skill]}</span>${esc(r.range||r.mat)}<br><span class="sub">${fmt(r.date)}　${r.min}分${r.wc?`　${r.wc}語`:''}${r.t?`　${r.c}/${r.t}点`:''}</span></div>`).join('')}</div>`:'<p class="none">まだ記録がありません。</p>'}</section>`}
 function tagRank(){const c={};for(const r of recs())for(const t of r.tags)c[SKILLS[r.skill]+'：'+t]=(c[SKILLS[r.skill]+'：'+t]||0)+1;const v=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5);return v.length?`<h3 class="mt">記録に多かった苦手</h3><div class="list">${v.map(([k,n])=>`<div class="row between"><span>${esc(k)}</span><strong>${n}回</strong></div>`).join('')}</div>`:''}
 
 /* =====================================================================
@@ -691,7 +741,7 @@ function sheet(title,html){if(!$('.sheet'))lastFocus=document.activeElement;$('#
 function closeSheet(){$('#sheet').innerHTML='';document.body.classList.remove('lock');if(lastFocus&&lastFocus.isConnected)lastFocus.focus({preventScroll:true})}
 function err(m){let e=$('.sheet .err');if(!e){e=document.createElement('p');e.className='err';e.setAttribute('role','alert');$('.sheet form').append(e)}e.textContent=m;e.scrollIntoView({block:'center'});return false}
 const opt=(v,l,s)=>`<option value="${esc(v)}" ${v===s?'selected':''}>${esc(l)}</option>`;
-const matNames=()=>[...new Set([PASS,...Object.values(S.settings.rounds).map(past),NOTE,...S.materials.filter(m=>!m.del&&m.status==='owned'&&m.id!=='pass').map(m=>m.name)])];
+const matNames=()=>[...new Set([PASS,BOOK,HAND,...past(S.settings.rounds.m2),NOTE,...S.materials.filter(m=>!m.del&&m.status==='owned'&&!['pass','book'].includes(m.id)).map(m=>m.name)])];
 const matSelect=(name,v)=>{const l=matNames();if(v&&!l.includes(v))l.push(v);return`<label class="f">教材<select name="${name}">${l.map(m=>opt(m,m,v)).join('')}${opt('__','その他（自分で入力）')}</select></label><label class="f" data-other hidden>教材名<input name="${name}2" maxlength="100"></label>`};
 const skillSelect=(v)=>`<label class="f">分野<select name="skill">${Object.keys(SKILLS).map(k=>opt(k,SKILLS[k],v)).join('')}</select></label>`;
 const numIn=(n,l,v,ph='')=>`<label class="f">${l}<input name="${n}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${v??''}" placeholder="${ph}"></label>`;
@@ -710,7 +760,10 @@ function recSheet({task,rec,min}={}){
   ${isTest?'<p class="sub mt">得点は、答え合わせのあとに成績画面の「得点を入力」から入れます。</p>':`<div class="two">${numIn('c',['writing','summary'].includes(r.skill)?'得点':'正答数',r.c,'なければ空欄')}${numIn('t',['writing','summary'].includes(r.skill)?'満点':'問題数',r.t,'なければ空欄')}</div>`}
   <div class="f">理解度${chips('und',Object.entries(UND).reverse(),r.und)}</div>
   ${task&&task.kind==='new'&&!rec?`<label class="f">意味が出なかった単語の番号（なければ空欄）<input name="weakw" inputmode="text" placeholder="例：12, 15, 20-23"></label><p class="sub">範囲内の語は「学習中」、ここに書いた番号は「苦手」になります。</p>`:''}
+  ${task&&task.kind==='book'&&!rec&&task.ses&&task.ses.length?`<div class="f">どこまで進みましたか${chips('sesto',task.ses.flatMap(n=>[[n+'h',`${n}の途中`],[n+'d',`${n}まで終わった`]]),'')}</div>`:''}
   <div class="f">苦手だった内容<div id="tagbox">${chips('tags',tagItems(r),r.tags,1)}</div></div>
+  <div class="f">間違えた原因${chips('cause',CAUSES.map(x=>[x,x]),r.cause||[],1)}</div>
+  <div id="wcbox" ${['writing','summary'].includes(r.skill)?'':'hidden'}>${numIn('wc','書いた語数（作文50〜60語・要約25〜35語が目安）',r.wc,'任意')}</div>
   <details ${rec||!task?'open':''}><summary>日付・教材・コメントなど</summary>
   <label class="f">日付<input type="date" name="date" value="${r.date}" max="${today()}"></label>${skillSelect(r.skill)}${matSelect('mat',r.mat)}
   <label class="f">ページ・範囲<input name="range" maxlength="200" value="${esc(r.range)}" placeholder="例：p.24〜27"></label>
@@ -736,30 +789,41 @@ function saveRec(f){
   const weakw=f.weakw?parseNums(f.weakw.value):[];
   if(!weakw)return err('単語の番号は「12, 15, 20-23」の形で入れてください');
   if(task&&task.from&&weakw.some(n=>n<task.from||n>task.to))return err(`番号は通し番号 ${task.from}〜${task.to} の中で入れてください`);
+  const st1=chipVal('sesto')[0],asks=task&&!rec&&task.kind==='book'&&task.ses&&task.ses.length;if(asks&&!st1)return err('参考書がどこまで進んだか選んでください');
+  const wc=readInt(f,'wc',1,500);if(Number.isNaN(wc))return err('書いた語数は数字で入れてください');
   const mat=readMat(f);if(!mat)return err('教材名を入れてください');
-  const now=Date.now(),r={id:rec?rec.id:uid(),date:f.date.value,skill:f.skill.value,mat,range:f.range.value.trim(),min,c,t,und:int(chipVal('und')[0],1,4),weak:f.weak.value.trim(),tags:chipVal('tags'),memo:f.memo.value.trim(),task:rec?rec.task:task&&task.id,at:rec?rec.at:now,u:now};
+  const upTo=asks?parseInt(st1,10):0,ended=asks?task.ses.filter(n=>n<upTo||(n===upTo&&st1.endsWith('d'))):rec?rec.ses:undefined;
+  const now=Date.now(),r={id:rec?rec.id:uid(),date:f.date.value,skill:f.skill.value,mat,range:f.range.value.trim(),min,c,t,und:int(chipVal('und')[0],1,4),weak:f.weak.value.trim(),tags:chipVal('tags'),cause:chipVal('cause'),wc:['writing','summary'].includes(f.skill.value)&&wc?wc:undefined,memo:f.memo.value.trim(),ses:ended,task:rec?rec.task:task&&task.id,at:rec?rec.at:now,u:now};
   const ok=change(n=>{
     n.records=n.records.filter(x=>x.id!==r.id).concat(r);
-    if(task&&!rec){const x=n.tasks.find(x=>x.id===task.id);if(x){x.status='done';x.u=now}
-      if(task.kind==='new'&&task.from)for(let i=task.from;i<=task.to;i++)setWord(n,i,weakw.includes(i)?'weak':'studied',r.date)}
+    if(task&&!rec){const x=n.tasks.find(x=>x.id===task.id);if(x){x.status='done';x.u=now;if(asks){const rest=task.ses.filter(i=>!ended.includes(i)),half=st1.endsWith('h');
+        // 途中のセッションは残りを別の予定にする（終わらなければ翌日「計画を直す」で配り直す）
+        if(rest.length){const id=(task.id+'-c').slice(0,80),q=mk({...task,id,ses:rest,range:rest.map(n=>sesLabel(S,n)).join('・'),content:'続きから解き、間違えた問題に印をつける',min:Math.max(10,r5(task.min*(rest.length-(half?.5:0))/task.ses.length)),status:'todo',u:now});x.ses=ended.concat(half?[upTo]:[]);x.range=x.ses.map(n=>sesLabel(S,n)).join('・')+(half?'（途中まで）':'');x.min=Math.max(5,task.min-q.min);n.tasks=n.tasks.filter(t=>t.id!==id).concat(q)}
+        for(const i of ended)setSes(n,i,'done');if(half)setSes(n,upTo,'doing')}}
+      if(task.kind==='new'&&task.from)for(let i=task.from;i<=task.to;i++)setWord(n,i,weakw.includes(i)?'weak':'studied',r.date);sync(n)}
   });
   if(!ok)return;
   const tm=ls.get(KEY_TIMER);if(tm&&task&&tm.id===task.id)ls.del(KEY_TIMER);
   closeSheet();render();toast(rec?'記録を直しました':'記録しました');
 }
 function deleteRec(id){change(n=>{const r=n.records.find(x=>x.id===id);if(!r)return;r.del=true;r.u=Date.now();
+  // 参考書は「未着手」には戻さず「進行中」にする
+  for(const i of r.ses||[])if(!n.records.some(x=>!x.del&&(x.ses||[]).includes(i)))setSes(n,i,'doing');
   const t=r.task&&n.tasks.find(x=>x.id===r.task);if(t){t.status='todo';t.u=r.u;
-    if(t.kind==='new'&&t.from)for(let i=t.from;i<=t.to;i++){const w=n.words[i];if(w&&w.f===r.date&&!w.rv.length)setWord(n,i,'new')}}},'記録を削除しました')}
+    const c=n.tasks.find(x=>x.id===(t.id+'-c').slice(0,80)&&!x.del&&x.status==='todo');
+    if(c){t.ses=[...new Set([...(t.ses||[]),...c.ses])].sort((a,b)=>a-b);t.min+=c.min;c.del=true;c.u=r.u}
+    if(t.kind==='book')t.range=t.ses.map(i=>sesLabel(n,i)).join('・');
+    if(t.kind==='new'&&t.from)for(let i=t.from;i<=t.to;i++){const w=n.words[i];if(w&&w.f===r.date&&!w.rv.length)setWord(n,i,'new')}}sync(n)},'記録を削除しました')}
 
 function taskSheet(t){
-  const url=/^公式過去問|過去問/.test(t.mat),tm=ls.get(KEY_TIMER),fut=t.date>today();
+  const url=/^公式過去問/.test(t.mat),tm=ls.get(KEY_TIMER),fut=t.date>today();
   sheet(t.range,`<p><span class="tag">${SKILLS[t.skill]}</span>${fmt(t.date)}　予定 ${t.min}分</p><p class="mt"><strong>${esc(t.mat)}</strong></p><p class="mt-s">${esc(t.content)}</p>
   ${t.from?`<p class="sub mt-s">単語の通し番号：${t.from}〜${t.to}</p>`:''}${url?`<p class="mt"><a href="${OFFICIAL}" target="_blank" rel="noopener">英検公式の過去問ページを開く</a></p><p class="sub">公開される回は入れ替わります。この回の問題・解答・音声が見つからないときは、設定の「過去問の割り当て」で別の回に変えられます。</p>`:''}
   ${t.status==='done'?'':`${tm&&tm.id===t.id?'':`<button class="btn full mt" data-act="timer" data-id="${esc(t.id)}">時間を計って始める</button>`}<button class="btn main full mt-s" data-act="check" data-id="${esc(t.id)}">終わったので記録する</button>`}
   ${t.kind==='review'?'<button class="btn full mt-s" data-act="go-words">復習リストを開く</button>':''}<button class="btn full mt-s" data-act="edit-task" data-id="${esc(t.id)}">予定を変更する</button>`);
 }
 function editSheet(t){
-  formCtx={edit:t};const n=t||{date:maxDate(today(),START),skill:'reading',mat:past(S.settings.rounds.diag),range:'',content:'',min:20};
+  formCtx={edit:t};const n=t||{date:maxDate(today(),START),skill:'reading',mat:BOOK,range:'',content:'',min:20};
   sheet(t?'予定を変更':'予定を追加',`<form id="tf">${t&&t.status==='dropped'?'<p class="sub">保存すると、選んだ日の予定に戻ります。</p>':''}<label class="f">日付<input type="date" name="date" value="${t&&t.status==='dropped'?maxDate(today(),START):n.date}" min="${START}" max="${addDays(EXAM,-1)}"></label>${skillSelect(n.skill)}${matSelect('mat',n.mat)}
   <label class="f">学習範囲<input name="range" maxlength="200" value="${esc(n.range)}" placeholder="例：大問2 A"></label>
   ${numIn('min','時間の目安（分）',n.min)}<label class="f">学習内容<textarea name="content" maxlength="500">${esc(n.content)}</textarea></label>
@@ -771,8 +835,8 @@ function saveTask(f){
   if(!isDate(d)||d<START||d>addDays(EXAM,-1))return err(`日付は${md(START)}〜${md(addDays(EXAM,-1))}から選んでください`);
   if(!range)return err('学習範囲を入れてください');if(!mat)return err('教材名を入れてください');if(!min)return err('時間は5〜300分で入れてください');
   change(n=>{const o={date:d,skill:f.skill.value,mat,range,min,content:f.content.value.trim(),hi:f.hi.checked||undefined,manual:true,u:Date.now()};
-    const x=e&&n.tasks.find(x=>x.id===e.id);if(x){if(x.date!==d)x.orig=x.orig||x.date;if(x.status==='dropped')x.status='todo';if(x.range!==range&&x.kind==='new'){x.kind='skill';delete x.from;delete x.to}Object.assign(x,o);delete x.why}
-    else n.tasks.push(mk({id:'m-'+uid(),kind:'skill',g:n.gen,...o}));n.log.push({at:Date.now(),text:`${e?'予定を変更':'予定を追加'}：${md(d)} ${range}`})},'予定を保存しました');closeSheet();
+    const x=e&&n.tasks.find(x=>x.id===e.id);if(x){if(x.date!==d)x.orig=x.orig||x.date;if(x.status==='dropped')x.status='todo';if(x.range!==range&&['new','book'].includes(x.kind)){x.kind='skill';delete x.from;delete x.to;delete x.ses}Object.assign(x,o);delete x.why}
+    else n.tasks.push(mk({id:'m-'+uid(),kind:'skill',g:n.gen,...o}));sync(n);n.log.push({at:Date.now(),text:`${e?'予定を変更':'予定を追加'}：${md(d)} ${range}`})},'予定を保存しました');closeSheet();
   const T=sum(tasksOn(d),x=>x.min);if(T>ceiling(S,d))toast(`${md(d)}の予定が${T}分になり、上限の目安を超えています`,'元に戻す','undo');
 }
 
@@ -783,20 +847,20 @@ function replanSheet(mode='today'){
   const mocks=proposal.state.tasks.filter(t=>!t.del&&t.status==='todo'&&t.kind==='mock');
   sheet('計画の修正案',`<div class="seg"><button data-act="replan" data-v="today" aria-pressed="${mode==='today'}">今日から再開</button><button data-act="replan" data-v="tomorrow" aria-pressed="${mode==='tomorrow'}">明日から再開</button></div>
   ${mode==='tomorrow'?'<p class="sub">今日の残りも、明日以降に配り直します。</p>':''}
-  ${ch.length?`<p>${mv.length?`${mv.length}件を${ds.length}日に分けて配り直します。`:''}${dr.length?`${dr.length}件は見送ります。`:''}</p>${mocks.length?`<p class="sub">実戦演習（${mocks.map(t=>md(t.date)).join('、')}）の時間は確保しています。</p>`:''}
+  ${proposal.rest.length?`<p class="notice mt">参考書が1月20日までに${proposal.rest.length}項目入りきりません。学習できる時間を増やすか、章の予想テストを先に解いて弱い所に絞ってください。</p>`:''}${ch.length?`<p>${mv.length?`${mv.length}件を${ds.length}日に分けて配り直します。`:''}${dr.length?`${dr.length}件は、これからの予定に組み入れるか見送ります。`:''}</p>${mocks.length?`<p class="sub">実戦演習（${mocks.map(t=>md(t.date)).join('、')}）の時間は確保しています。</p>`:''}
   ${mv.length?`<h3 class="mt">新しい日程</h3>${ds.map(d=>{const T=sum(proposal.state.tasks.filter(t=>!t.del&&t.date===d&&t.status!=='dropped'),t=>t.min);return`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row between"><strong>${fmt(d)}</strong><span class="sub">この日の合計 ${T}分</span></div>${mv.filter(c=>c.to===d).map(c=>`<div>${esc(c.t.range)}　<span class="sub">${c.t.min}分${c.short?'・短縮':''}${c.split?'・分割':''}（元は${md(c.from)}）</span></div>`).join('')}</div>`}).join('')}`:''}
-  ${dr.length?`<details ${mv.length?'':'open'}><summary>見送る予定 ${dr.length}件</summary>${dr.map(c=>`<div style="padding:4px 0">${esc(c.t.range)}（${md(c.from)}）<br><span class="sub">${esc(c.why)}</span></div>`).join('')}<p class="sub">見送った予定は、計画画面からいつでも戻せます。</p></details>`:''}
+  ${dr.length?`<details ${mv.length?'':'open'}><summary>組み入れ・見送り ${dr.length}件</summary>${dr.map(c=>`<div style="padding:4px 0">${esc(c.t.range)}（${md(c.from)}）<br><span class="sub">${esc(c.why)}</span></div>`).join('')}</details>`:''}
   <button class="btn main full mt" data-act="apply">この計画にする</button><button class="btn full mt-s" data-act="close">いまは変えない</button>`:'<p class="mt">配り直す予定はありません。</p><button class="btn full mt" data-act="close">閉じる</button>'}`);
 }
 function regenSheet(){
   const n=clone(S);n.log.push({at:Date.now(),text:'技能の配分を見直し'});proposal=regenerate(n);
   const f=st=>k=>sum(st.tasks.filter(t=>!t.del&&t.status==='todo'&&t.skill===k&&t.date>=today()),t=>t.min),a=f(S),b=f(proposal.state),m=weakSkills();
   sheet('配分の見直し',`<p>${m.length?'測定した正答率が低い技能ほど、時間を多くします。未測定の技能は標準のままです。':'まだ測定結果がないので、残りの日数に合わせて標準の配分で組み直します。'}</p><table class="mt"><tr><th>分野</th><th>正答率</th><th>今の予定</th><th>見直し後</th></tr>${Object.keys(SKILLS).map(k=>{const x=accuracy(S,k);return`<tr><td>${SKILLS[k]}</td><td>${k==='mock'?'—':x?pct(x.c,x.t)+'%':'未測定'}</td><td>${a(k)}分</td><td><strong>${b(k)}分</strong></td></tr>`}).join('')}</table>
-  ${proposal.leftover?`<p class="notice mt">1日の上限の中では、新しい単語が${proposal.leftover}語入りきりません（重要度の低い範囲から外れます）。学習できる時間を増やすか、苦手の復習を優先してください。</p>`:''}${sum(Object.keys(SKILLS),b)<sum(Object.keys(SKILLS),a)?'<p class="sub mt">合計が減るのは、詰まっていた日に余裕を戻し、次の遅れに備えるためです。</p>':''}<p class="sub mt">完了した予定、模試、手動で変えた予定、今日の予定はそのまま残ります。</p><button class="btn main full mt" data-act="apply">この配分にする</button><button class="btn full mt-s" data-act="close">いまは変えない</button>`);
+  ${proposal.leftover?`<p class="notice mt">1日の上限の中では、新しい単語が${proposal.leftover}語入りきりません（重要度の低い範囲から外れます）。1日の語数を設定で増やすか、苦手の復習を優先してください。</p>`:''}${proposal.rest.length?`<p class="notice mt">参考書が1月20日までに${proposal.rest.length}項目入りきりません。学習できる時間を増やしてください。</p>`:''}${sum(Object.keys(SKILLS),b)<sum(Object.keys(SKILLS),a)?'<p class="sub mt">合計が減るのは、詰まっていた日に余裕を戻し、次の遅れに備えるためです。</p>':''}<p class="sub mt">完了した予定と、手動で変えた予定はそのまま残ります。</p><button class="btn main full mt" data-act="apply">この配分にする</button><button class="btn full mt-s" data-act="close">いまは変えない</button>`);
 }
 function testSheet(t,kind){
-  formCtx={test:t};const k=t?t.kind:kind||(tests().some(x=>x.kind==='diag')?'mock':'diag'),R=S.settings.rounds;
-  sheet(t?'得点を直す':'得点を入力',`<form id="sf"><div class="f">種類${chips('kind',[['diag','実力診断'],['mock','模擬試験']],k)}</div><label class="f">名前<input name="name" maxlength="80" value="${esc(t?t.name:k==='diag'?`実力診断（${R.diag}）`:`模試（${tests().some(x=>x.kind==='mock')?R.m2:R.m1}）`)}"></label><label class="f">受けた日<input type="date" name="date" max="${today()}" value="${t?t.date:today()}"></label>
+  formCtx={test:t};const k=t?t.kind:kind||'mock',R=S.settings.rounds;
+  sheet(t?'得点を直す':'得点を入力',`<form id="sf"><div class="f">種類${chips('kind',[['diag','実力診断'],['mock','模擬試験']],k)}</div><label class="f">名前<input name="name" maxlength="80" value="${esc(t?t.name:k==='diag'?`実力診断`:today()<'2027-01-21'?'参考書収録の模擬試験':`公式過去問 ${R.m2}`)}"></label><label class="f">受けた日<input type="date" name="date" max="${today()}" value="${t?t.date:today()}"></label>
   <p class="sub mt">やっていない所は空欄のままにします（未測定になります）。ライティングは、公式の解答例と4つの観点（内容・構成・語い・文法、各4点）を見て採点した点です。先生や保護者に見てもらうと正確です。</p>
   ${TEST_FIELDS.map(([k,l,m])=>{const v=t&&t.sc[k];return`<div class="f">${l}<div class="two"><input class="in" name="${k}_c" inputmode="numeric" pattern="[0-9]*" aria-label="${l} 得点" placeholder="得点" value="${v?v.c:''}"><input class="in" name="${k}_t" inputmode="numeric" pattern="[0-9]*" aria-label="${l} 満点" value="${v?v.t:m}"></div></div>`}).join('')}
   <button class="btn main full mt">保存</button>${t?'<button type="button" class="btn bad full mt-s" data-act="test-del">この得点を削除</button>':''}</form>`);
@@ -817,7 +881,7 @@ function weakSheet(){const l=Object.keys(S.words).filter(n=>S.words[n].s==='weak
 
 function settingsSheet(focus){
   const s=S.settings,p=phaseList(S),mats=S.materials.filter(m=>!m.del),u=ls.get(KEY_UNDO),bk=ls.get(KEY_BK);
-  const ml=(st,none)=>{const l=mats.filter(m=>m.status===st);return l.length?`<div class="list">${l.map(m=>`<div><strong>${m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a>`:esc(m.name)}</strong><br><span class="sub">${esc(m.note)}</span>${st==='candidate'?`<div class="two mt-s"><button class="btn small" data-act="mat-own" data-id="${esc(m.id)}">購入した</button><button class="btn small" data-act="mat-del" data-id="${esc(m.id)}">候補から外す</button></div>`:st==='owned'&&m.id!=='pass'?`<button class="btn small mt-s" data-act="mat-back" data-id="${esc(m.id)}">購入候補に戻す</button>`:''}</div>`).join('')}</div>`:`<p class="none">${none}</p>`};
+  const ml=(st,none)=>{const l=mats.filter(m=>m.status===st);return l.length?`<div class="list">${l.map(m=>`<div><strong>${m.url?`<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a>`:esc(m.name)}</strong><br><span class="sub">${esc(m.note)}</span>${st==='candidate'?`<div class="two mt-s"><button class="btn small" data-act="mat-own" data-id="${esc(m.id)}">購入した</button><button class="btn small" data-act="mat-del" data-id="${esc(m.id)}">候補から外す</button></div>`:st==='owned'&&!['pass','book'].includes(m.id)?`<button class="btn small mt-s" data-act="mat-back" data-id="${esc(m.id)}">購入候補に戻す</button>`:''}</div>`).join('')}</div>`:`<p class="none">${none}</p>`};
   sheet('設定・バックアップ',`<section id="data"><h3>バックアップ</h3><p class="sub">${bk?`最後に書き出した日：${fmt(new Date(bk+9*3600e3).toISOString().slice(0,10))}`:'まだ書き出していません。'}</p>
   <button class="btn main full mt-s" data-act="share">ファイルを共有（LINE・ファイルに保存など）</button><div class="two mt-s"><button class="btn" data-act="download">ダウンロード</button><button class="btn" data-act="copy">文字でコピー</button></div>
   <h3 class="mt">取り込み・復元</h3><p class="sub">今のデータに足し合わせます。同じ記録は重複しません。</p><button class="btn full mt-s" data-act="pick">ファイルを選ぶ</button><button class="btn full mt-s" data-act="paste">文字を貼り付ける</button><input type="file" id="file" hidden>
@@ -826,9 +890,9 @@ function settingsSheet(focus){
   <h3>教材</h3><p class="sub mt-s">購入済み</p>${ml('owned','なし')}<p class="sub mt">無料で使うもの</p>${ml('free','なし')}<p class="sub mt">追加購入候補（まだ持っていないもの）</p>${ml('candidate','候補はありません')}<form id="mf"><label class="f">候補を追加<input name="name" maxlength="120" placeholder="教材名"></label><button class="btn small mt-s">候補に追加</button></form>
   <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
   <form id="setf"><h3>計画の設定</h3><p class="sub">すべて仮の初期値です。生活に合わせて変えてください。</p>
-  <div class="two">${numIn('weekday','平日の上限（分）',s.weekday)}${numIn('holiday','休日・冬休みの上限（分）',s.holiday)}</div><label class="f">冬休みの最終日<input type="date" name="winterEnd" value="${s.winterEnd}"></label>
-  <h3 class="mt">期間の区切り（最終日）</h3>${[0,1,2,3].map(i=>`<label class="f">${i+1}. ${PHASE[i]}<input type="date" name="p${i}" value="${p[i].to}"></label>`).join('')}<p class="sub mt-s">5. 最終確認は、その翌日から試験前日までです。</p>
-  <h3 class="mt">過去問の割り当て</h3><p class="sub">公式サイトで見つからない回は、見つかる回に変えてください。</p>${[['diag','実力診断'],['p1','技能別演習 1'],['p2','技能別演習 2'],['m1','模試1'],['m2','模試2']].map(([k,l])=>`<label class="f">${l}<input name="r_${k}" maxlength="40" value="${esc(s.rounds[k])}"></label>`).join('')}
+  <div class="two">${numIn('weekday','登校日（分）',s.weekday)}${numIn('holiday','登校しない日（分）',s.holiday)}</div>
+  <p class="sub mt-s">日ごとの登校日・休みと時間は、計画画面の各日の右上から変えられます。</p><h3 class="mt">パス単の新しい語</h3>${numIn('pn','1日の語数',s.pace.n)}<div class="two"><label class="f">休む日 1<input type="date" name="pr1" value="${s.pace.rest[0]||''}"></label><label class="f">休む日 2<input type="date" name="pr2" value="${s.pace.rest[1]||''}"></label></div><p class="sub mt-s">休む日と、全部終わったあとは復習だけになります。</p>
+  <h3 class="mt">公式の過去問</h3><p class="sub">1月21日に使う、英検公式サイトの無料公開分です。見つからない回は、見つかる回に変えてください。</p>${[['m2','使う回']].map(([k,l])=>`<label class="f">${l}<input name="r_${k}" maxlength="40" value="${esc(s.rounds[k])}"></label>`).join('')}
   <details><summary>パス単の構成（語数）</summary><p class="sub">販売店の商品情報をもとにした初期値です。本と違うときだけ直してください。合計は${TOTAL}語です。</p>${SEC.map((x,i)=>numIn('s'+i,x[0],s.sections[i])).join('')}</details>
   <h3 class="mt">その他</h3><label class="f">今日のひとこと（保護者からのメッセージなど。空欄なら自動）<input name="message" maxlength="200" value="${esc(s.message)}"></label>
   <label class="row mt" style="min-height:44px"><input type="checkbox" name="auto" style="width:24px;height:24px" ${s.auto?'checked':''}>遅れがあれば、アプリを開いたときに確認なしで計画を直す</label>
@@ -837,18 +901,18 @@ function settingsSheet(focus){
   if(focus)$('#'+focus).scrollIntoView();
 }
 function saveSettings(f){
-  const wk=readInt(f,'weekday',15,600),ho=readInt(f,'holiday',15,600),pe=[0,1,2,3].map(i=>f['p'+i].value),se=SEC.map((_,i)=>readInt(f,'s'+i,1,TOTAL));
-  if(!wk||!ho)return serr(f,'学習時間の上限は15〜600分で入れてください');if(!isDate(f.winterEnd.value))return serr(f,'冬休みの最終日を選んでください');
-  if(!validPhases(pe))return serr(f,`期間の最終日は${md(START)}〜${md(addDays(EXAM,-2))}の間で、順番に並ぶようにしてください`);
+  const wk=readInt(f,'weekday',15,600),ho=readInt(f,'holiday',15,600),se=SEC.map((_,i)=>readInt(f,'s'+i,1,TOTAL));
+  if(!wk||!ho)return serr(f,'学習時間の上限は15〜600分で入れてください');
   if(!validSections(se))return serr(f,`パス単の語数の合計を${TOTAL}語にしてください`);
-  const rounds={};for(const k in S.settings.rounds){rounds[k]=f['r_'+k].value.trim();if(!rounds[k])return serr(f,'過去問の割り当てが空欄です')}
-  const old=S.settings,planCh=wk!==old.weekday||ho!==old.holiday||f.winterEnd.value!==old.winterEnd||JSON.stringify(pe)!==JSON.stringify(old.phaseEnds)||JSON.stringify(se)!==JSON.stringify(old.sections);
-  const v={weekday:wk,holiday:ho,winterEnd:f.winterEnd.value,phaseEnds:pe,rounds,sections:se,message:f.message.value.trim(),auto:f.auto.checked};
+  const rounds={};for(const k in S.settings.rounds){rounds[k]=f['r_'+k]?f['r_'+k].value.trim():S.settings.rounds[k];if(!rounds[k])return serr(f,'過去問の割り当てが空欄です')}
+  const pace={n:readInt(f,'pn',10,200),rest:[f.pr1.value,f.pr2.value].filter(isDate)};if(!pace.n)return serr(f,'1日の語数は10〜200語で入れてください');
+  const old=S.settings,planCh=JSON.stringify(pace)!==JSON.stringify(old.pace)||wk!==old.weekday||ho!==old.holiday||JSON.stringify(se)!==JSON.stringify(old.sections);
+  const v={pace,weekday:wk,holiday:ho,rounds,sections:se,message:f.message.value.trim(),auto:f.auto.checked};
   if(!change(n=>{for(const k in v)if(JSON.stringify(v[k])!==JSON.stringify(n.settings[k]))setting(n,k,v[k]);
+    sync(n);
     // 回の名前を変えたら、まだ終わっていない予定の教材名も差しかえる
     const map={};for(const k in rounds)map[k]=[past(old.rounds[k]),past(rounds[k])];
-    for(const t of n.tasks)if(t.status==='todo'){const id=t.id;let k=id.startsWith('fx-diag')?'diag':id.startsWith('fx-mock1')?'m1':id.startsWith('fx-mock2')?'m2':Object.keys(map).find(k=>map[k][0]===t.mat);if(k&&t.mat===map[k][0]&&map[k][0]!==map[k][1]){t.mat=map[k][1];t.u=Date.now()}}
-    if(JSON.stringify(pe)!==JSON.stringify(old.phaseEnds))for(const x of fixedTasks(n,START).filter(x=>/^fx-(mock|prep)/.test(x.id))){const y=n.tasks.find(t=>t.id===x.id);if(y&&y.status==='todo'&&!y.manual&&x.date>=today()&&y.date!==x.date){y.date=x.date;y.u=Date.now()}}
+    for(const t of n.tasks)if(t.status==='todo'){const id=t.id;let k=Object.keys(map).find(k=>map[k][0]===t.mat);if(k&&t.mat===map[k][0]&&map[k][0]!==map[k][1]){t.mat=map[k][1];t.u=Date.now()}}
   },'設定を保存しました'))return;
   if(planCh&&today()<addDays(EXAM,-1))regenSheet();else closeSheet();
 }
@@ -870,7 +934,7 @@ function download(){const a=document.createElement('a');a.href=URL.createObjectU
 async function copy(){try{await navigator.clipboard.writeText(backupText());markBk();toast('コピーしました。メモやLINEに貼り付けて保存できます')}catch(e){toast('コピーできませんでした。ダウンロードを使ってください')}}
 let incoming;
 function readBackup(txt){
-  try{incoming=sanitize(JSON.parse(String(txt).replace(/^\uFEFF/,'').trim()))}catch(e){incoming=null;toast(e instanceof SyntaxError?'JSONとして読めません。ファイルや文字が途中で切れていないか確認してください':e.message);return}
+  try{incoming=migrate(sanitize(JSON.parse(String(txt).replace(/^\uFEFF/,'').trim())))}catch(e){incoming=null;toast(e instanceof SyntaxError?'JSONとして読めません。ファイルや文字が途中で切れていないか確認してください':e.message);return}
   const r=incoming.records.filter(x=>!x.del),{rep}=mergeState(S,incoming);
   sheet('取り込みの確認',`<p>読み込んだデータ：学習記録${r.length}件、合計${hmText(sum(r,x=>x.min))}、単語${Object.values(incoming.words).filter(w=>w.s!=='new').length}語</p>
   <h3 class="mt">今のデータと合わせる</h3><p class="sub">追加・更新：記録${rep.records}件、得点${rep.tests}件、単語${rep.words}語、予定${rep.tasks}件${rep.dup?`。同じ内容の${rep.dup}件は足しません`:''}。今ある記録は残ります。</p><button class="btn main full mt-s" data-act="imp-merge">合わせて取り込む</button>
@@ -886,7 +950,7 @@ const ACT={
   close:closeSheet, bg(b,e){if(e.target===b)closeSheet()},
   settings(b){settingsSheet(b.dataset.v)},
   check(b){const t=byId(b.dataset.id);if(!t)return;
-    if(t.status==='done'){const r=S.records.find(r=>!r.del&&r.task===t.id);if(!r)return change(n=>{const x=n.tasks.find(x=>x.id===t.id);x.status='todo';x.u=Date.now()});
+    if(t.status==='done'){const r=S.records.find(r=>!r.del&&r.task===t.id);if(!r)return change(n=>{const x=n.tasks.find(x=>x.id===t.id);x.status='todo';x.u=Date.now();sync(n)});
       sheet('完了を取り消しますか',`<p>${esc(t.range)}</p><p class="sub mt-s">この予定の学習記録（${r.min}分）も削除します。時間や正答数だけ直すなら「記録を直す」を選んでください。</p><button class="btn main full mt" data-act="rec-edit" data-id="${esc(r.id)}">記録を直す</button><button class="btn bad full mt-s" data-act="uncheck" data-id="${esc(r.id)}">完了を取り消す</button>`);return}
     if(t.date>today()&&today()<START)return toast(`学習開始日は${fmt(START)}です`);
     recSheet({task:t})},
@@ -894,20 +958,21 @@ const ACT={
   task(b){taskSheet(byId(b.dataset.id))},
   'edit-task'(b){const t=byId(b.dataset.id);t.status==='done'?taskSheet(t):editSheet(t)},
   'add-task'(){editSheet()},
-  'task-del'(){const id=formCtx.edit.id;closeSheet();change(n=>{const x=n.tasks.find(t=>t.id===id);x.status='dropped';x.why='手動で外した';x.u=Date.now();n.log.push({at:Date.now(),text:`予定を外した：${md(x.date)} ${x.range}`})},'予定を外しました')},
+  'task-del'(){const id=formCtx.edit.id;closeSheet();change(n=>{const x=n.tasks.find(t=>t.id===id);x.status='dropped';x.why='手動で外した';x.u=Date.now();sync(n);n.log.push({at:Date.now(),text:`予定を外した：${md(x.date)} ${x.range}`})},'予定を外しました')},
   timer(b){ls.set(KEY_TIMER,{id:b.dataset.id,at:Date.now()});closeSheet();tab='home';render();scrollTo(0,0)},
   'timer-stop'(){const t=ls.get(KEY_TIMER),x=t&&byId(t.id);if(!x){ls.del(KEY_TIMER);return render()}recSheet({task:x,min:Math.min(600,Math.max(1,Math.round((Date.now()-t.at)/6e4)))})},
   'timer-cancel'(){ls.del(KEY_TIMER);render()},
   'go-words'(){closeSheet();tab='words';render();[...document.querySelectorAll('h2')].find(h=>h.textContent==='復習リスト').scrollIntoView()},
   replan(b){replanSheet(b.dataset.v||'today')}, regen(){if(today()>=addDays(EXAM,-1))return toast('試験直前のため、配分の見直しはできません');regenSheet()},
+  'ses-list':sesSheet, ses(b){sesEdit(+b.dataset.v)},
   apply(){const p=proposal;closeSheet();if(p)commit(p.state,'計画を変更しました')},
-  undo(){const u=ls.get(KEY_UNDO);$('#toast').hidden=true;if(!u)return;closeSheet();ls.del(KEY_UNDO);commit(sanitize(u.state));toast('元に戻しました')},
+  undo(){const u=ls.get(KEY_UNDO);$('#toast').hidden=true;if(!u)return;closeSheet();ls.del(KEY_UNDO);commit(migrate(sanitize(u.state)));toast('元に戻しました')},
   'plan-view'(b){planView=b.dataset.v;render()},
-  'day-cap'(b){const d=b.dataset.v;formCtx={d};sheet(`${fmt(d)}の上限`,`<form id="cf"><p class="sub">部活や行事で学習できる時間が違う日は、ここで変えます。計画を直すときに使われます。</p>${numIn('v','学習できる時間（分）',cap(S,d))}<button class="btn main full mt">保存</button></form>`)},
+  'day-cap'(b){const d=b.dataset.v;formCtx={d};sheet(`${fmt(d)}の学習時間`,`<form id="cf"><div class="f">この日は${chips('dt',[['school','登校日'],['off','登校しない日']],isSchool(S,d)?'school':'off')}</div>${numIn('v','学習できる時間（分）',cap(S,d))}<p class="sub mt-s">0分にすると、勉強を休む日になります。保存すると、これからの予定時間を組み直します。参考書の日程は、30分未満の日や遅れがあるときだけ動きます。</p><button class="btn main full mt">保存</button></form>`)},
   'rec-new'(){recSheet()}, 'rec-edit'(b){const r=S.records.find(r=>r.id===b.dataset.id);recSheet({rec:r,task:r.task&&byId(r.task)})},
   'rec-del'(){const id=formCtx.rec.id;closeSheet();deleteRec(id)},
   chip(b){const w=b.parentNode,multi='multi'in w.dataset,on=b.getAttribute('aria-pressed')==='true';if(!multi)for(const c of w.children)c.setAttribute('aria-pressed','false');b.setAttribute('aria-pressed',String(multi?!on:true));
-    if(w.dataset.chips==='min')$('#rf').min.value=b.dataset.v;if(w.dataset.chips==='paint')paint=b.dataset.v},
+    if(w.dataset.chips==='min')$('#rf').min.value=b.dataset.v;if(w.dataset.chips==='paint')paint=b.dataset.v;if(w.dataset.chips==='dt'){const n=clone(S);n.settings.dayType[formCtx.d]=b.dataset.v;$('#cf').v.value=dayBase(n,formCtx.d)}},
   wr(b){const f=$('#wr'),a=readInt(f,'a',1,TOTAL),z=readInt(f,'b',1,TOTAL);if(!a||!z||a>z)return toast(`1〜${TOTAL}の番号で、はじめ・おわりを入れてください`);const v=b.dataset.v;change(n=>{for(let i=a;i<=z;i++)setWord(n,i,v)},`${a}〜${z}を${v==='studied'?'学習済み':WS[v]}にしました`)},
   rv(b){change(n=>setWord(n,+b.dataset.v,b.dataset.s))},
   sec(b){wordSec=wordSec===+b.dataset.v?-1:+b.dataset.v;render()},
@@ -931,15 +996,19 @@ function matSet(b,s){change(n=>{const m=n.materials.find(m=>m.id===b.dataset.id)
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(b.dataset.act==='bg')return f(b,e);f&&f(b,e)});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   ({rf:saveRec,tf:saveTask,sf:saveTest,setf:saveSettings,
-    cf(f){const v=readInt(f,'v',0,600);if(v===null||isNaN(v))return err('0〜600分で入れてください');if(change(n=>setting(n,'dayCaps',{...n.settings.dayCaps,[formCtx.d]:v}),`${md(formCtx.d)}の上限を${v}分にしました`))closeSheet()},
+    cf(f){const v=readInt(f,'v',0,600),d=formCtx.d,ty=chipVal('dt')[0];if(v===null||isNaN(v))return err('0〜600分で入れてください');
+      let n=clone(S);setting(n,'dayType',{...n.settings.dayType,[d]:ty});const c={...n.settings.dayCaps};delete c[d];if(v!==dayBase(n,d))c[d]=v;setting(n,'dayCaps',c);
+      if(d>=today()&&today()<EXAM)n=rebuild(n,maxDate(today(),PLAN_FROM)).state;n.log.push({at:Date.now(),text:`${md(d)}を${ty==='school'?'登校日':'登校しない日'}・${v}分に変更`});
+      if(commit(n,`${md(d)}の学習時間を変えました`))closeSheet()},
     wf(f){change(n=>{const w=n.words[formCtx.n]=n.words[formCtx.n]||{s:'new',rv:[]};w.m=f.m.value.trim()||undefined;w.u=Date.now()});closeSheet()},
+    ef(f){const n=formCtx.n,v=chipVal('ses')[0]||'none';if(change(st=>{setSes(st,n,v);st.sessions[n]={...(st.sessions[n]||{s:v}),t:f.t.value.trim()||undefined,u:Date.now()};sync(st)},'セッションを保存しました'))sesSheet()},
     mf(f){const name=f.elements.name.value.trim();if(!name)return;change(n=>n.materials.push({id:uid(),name,status:'candidate',note:'',u:Date.now()}));settingsSheet();toast('購入候補に追加しました')},
     pf(f){readBackup(f.t.value)},wr(){}
   })[f.id]?.(f)});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='file'&&t.files[0]){const f=t.files[0];if(f.size>2e7)return toast('ファイルが大きすぎます');const r=new FileReader();r.onload=()=>readBackup(r.result);r.onerror=()=>toast('ファイルを読めませんでした');r.readAsText(f)}
   if(t.name==='mat'){t.form.querySelector('[data-other]').hidden=t.value!=='__'}
-  if(t.name==='skill'&&t.form.id==='rf'){$('#tagbox').innerHTML=chips('tags',tagItems({skill:t.value,tags:chipVal('tags').filter(x=>TAGS[t.value].includes(x))}),chipVal('tags'),1)}
+  if(t.name==='skill'&&t.form.id==='rf'){$('#wcbox').hidden=!['writing','summary'].includes(t.value);$('#tagbox').innerHTML=chips('tags',tagItems({skill:t.value,tags:chipVal('tags').filter(x=>TAGS[t.value].includes(x))}),chipVal('tags'),1)}
 });
 document.addEventListener('input',e=>{if(e.target.name==='min'&&e.target.form&&e.target.form.id==='rf')document.querySelectorAll('[data-chips=min] .chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.v===e.target.value)))});
 const tip=e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(t){const p=t.closest('.chart').querySelector('.tip');p.textContent=t.dataset.tip;p.classList.remove('sub')}};
@@ -947,7 +1016,7 @@ document.addEventListener('pointerover',tip);document.addEventListener('pointerd
 document.addEventListener('keydown',e=>{if(!$('.sheet'))return;if(e.key==='Escape')closeSheet();
   if(e.key==='Tab'){const f=[...$('.sheet').querySelectorAll('button,input,select,textarea,a,summary')].filter(x=>x.offsetParent);if(e.shiftKey&&(document.activeElement===f[0]||document.activeElement.tagName==='H2')){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}}});
 // 別タブでの変更、日付またぎに追従
-addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{S=sanitize(JSON.parse(e.newValue));render()}catch(x){}}});
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{S=migrate(sanitize(JSON.parse(e.newValue)));render()}catch(x){}}});
 function tick(){const t=ls.get(KEY_TIMER),c=$('#clock');if(c&&t){const s=Math.max(0,Math.floor((Date.now()-t.at)/1e3));c.textContent=`${Math.floor(s/60)}分${String(s%60).padStart(2,'0')}秒`}
   if(seenDay!==today()&&!$('.sheet')){seenDay=today();autoReplan();render()}}
 setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
@@ -956,8 +1025,11 @@ function autoReplan(){if(S.settings.auto&&today()<EXAM&&overdue(S).length){const
 (function boot(){
   let raw=null,bad=false;
   try{raw=Store.load();S=raw?sanitize(raw):null}catch(e){bad=true;S=null;try{localStorage.setItem(KEY+'-broken',localStorage.getItem(KEY)||'')}catch(x){}}
+  let moved=false;
+  if(S&&S.version<3){ // 移行前のデータは、そのままの形で別に残す
+    try{if(!localStorage.getItem(KEY+'-before-v3'))localStorage.setItem(KEY+'-before-v3',localStorage.getItem(KEY));const n=migrate(S,(ls.get(KEY_TIMER)||{}).id);Store.save(n);S=n;moved=true}catch(e){S=migrate(S);setTimeout(()=>toast('新しい計画を保存できませんでした。端末の空き容量を確認してください'),300)}}
   if(!S){S=blank();firstPlan(S);try{Store.save(S)}catch(e){setTimeout(()=>toast('この画面では保存できません。プライベートブラウズを解除してください'),300)}}
-  render();if(bad)toast('保存データを読めなかったため、新しく始めました。バックアップから復元できます');
+  render();if(moved)toast('計画を新しくしました。学習記録と単語の進捗はそのままです');if(bad)toast('保存データを読めなかったため、新しく始めました。バックアップから復元できます');
   autoReplan();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
