@@ -163,7 +163,7 @@ const MEASURED=['vocab','grammar','reading','listening','writing','summary'];
 const BOOK_START=13, BOOK_LAST=46, BOOK_DUE='2027-01-14', PLAN_FROM='2026-12-25', NEW_END='2027-01-20', SCHOOL_DAYS=['2027-01-08'];
 const CHAPTERS=[{from:1,to:12,name:'1章 単語・熟語',skill:'vocab'},{from:13,to:25,name:'2章 文法',skill:'grammar'},{from:26,to:28,name:'3章 長文',skill:'reading'},{from:29,to:35,name:'4章 ライティング',skill:'writing'},{from:36,to:46,name:'5章 リスニング',skill:'listening'}];
 // 参考書の初期日程（T3〜T5は各章の予想テスト）
-const SCHEDULE={'2026-12-25':['13'],'2026-12-26':['14','15'],'2026-12-27':['16','17'],'2026-12-28':['18','19'],'2026-12-29':['20','21'],'2026-12-30':['22','23'],'2026-12-31':['24','25'],'2027-01-01':['26'],'2027-01-02':['27'],'2027-01-03':['28','T3'],'2027-01-04':['29','30'],'2027-01-05':['31','32'],'2027-01-06':['33','34'],'2027-01-07':['35','T4'],'2027-01-08':['36','37'],'2027-01-09':['38','39'],'2027-01-10':['40','41'],'2027-01-11':['42','43'],'2027-01-12':['44'],'2027-01-13':['45','46'],'2027-01-14':['T5']};
+const SCHEDULE={'2026-12-25':['13'],'2026-12-26':['14','15'],'2026-12-27':['16','17'],'2026-12-28':['18','19'],'2026-12-29':['20','21'],'2026-12-30':['22','23'],'2026-12-31':['24','25'],'2027-01-01':['26'],'2027-01-02':['27'],'2027-01-03':['28','T3'],'2027-01-04':['29','30'],'2027-01-05':['31','32'],'2027-01-06':['33','34','35'],'2027-01-09':['T4','36','37'],'2027-01-10':['38','39','40'],'2027-01-11':['41','42'],'2027-01-12':['43','44'],'2027-01-13':['45','46'],'2027-01-14':['T5']};
 const CAUSES=['知識不足','文法のミス','読み違い','時間不足','聞き取れない','うっかり','語数・形式'];
 const BASE_W={reading:1.2,listening:1.2,writing:1,summary:1};
 const TEST_FIELDS=[['vocab','大問1（語彙・熟語）',17],['reading','大問2・3（長文）',14],['listening','リスニング',30],['summary','英文要約',16],['writing','意見論述（英作文）',16],['grammar','うち「文法」の観点の点（要約＋英作文）',8]];
@@ -171,7 +171,7 @@ const TAGS={vocab:['意味が出ない','熟語','似た単語','スペル'],gra
 const WS={new:'未学習',learning:'学習中',known:'覚えた',weak:'苦手'};
 const UND={4:'ばっちり',3:'だいたい',2:'あいまい',1:'むずかしい'};
 const DEFAULTS={
-  weekday:120, holiday:180, pace:{n:100,rest:['2027-01-07','2027-01-08']}, dayType:{}, winterEnd:'2027-01-07', dayCaps:{},
+  weekday:120, holiday:180, pace:{n:100,rest:[]}, dayType:{}, winterEnd:'2027-01-07', dayCaps:{'2027-01-07':0,'2027-01-08':0}, // 0分＝勉強を休む日
   rounds:{diag:'2025年度第3回',p1:'2025年度第2回',p2:'2025年度第1回',m1:'2026年度第1回',m2:'2026年度第2回'},
   sections:[400,400,400,200,200,100,35], message:'', auto:false
 };
@@ -411,7 +411,7 @@ function buildPlan(st,from,g,keep,layout,bonus={}){
   const queue=[];for(const i of SEC_ORDER){const a=secStart(st,i);for(let n=a;n<a+st.settings.sections[i];n++)if(!studied(st,n)&&!planned.has(n))queue.push(n)}
   const today0=today(),firstToday=from===today0?Object.values(st.words).filter(w=>w.s!=='new'&&w.f===today0).length:0;
   // 1/20までに終わらない分だけ「遅れ」とみなし、登校しない日に少しずつ足す
-  let behind=from>NEW_END?0:queue.length+firstToday-sum1(days(from,NEW_END).filter(d=>d!=='2027-01-15'),d=>paceOf(st,d));
+  let behind=from>NEW_END?0:queue.length+firstToday-sum1(days(from,NEW_END).filter(d=>d!=='2027-01-15'&&cap(st,d)>=30),d=>paceOf(st,d));
   const RL=['reading','listening'],WS=['writing','summary'],credit={},idx={};
   for(const s of[...RL,...WS]){credit[s]=need(st,s)*(BASE_W[s]||1)+(bonus[s]||0);idx[s]={}}
   for(const t of live)if(t.status==='done'&&t.kind==='skill'&&idx[t.skill]){const q=t.date>='2027-01-16'?1:0;idx[t.skill][q]=(idx[t.skill][q]||0)+1}
@@ -515,7 +515,7 @@ function migrate(st,keepId){
   const n=clone(st),t=today();n.version=3;
   n.materials=n.materials.filter(m=>m.id!=='book');n.materials.unshift(clone(DEF_MATERIALS[0]));
   if(!n.su.weekday||n.settings.weekday<90||n.settings.weekday>120)n.settings.weekday=DEFAULTS.weekday;
-  n.settings.holiday=DEFAULTS.holiday;if(!n.su.dayCaps)n.settings.dayCaps={};
+  n.settings.holiday=DEFAULTS.holiday;n.settings.dayCaps=n.su.dayCaps?{...DEFAULTS.dayCaps,...n.settings.dayCaps}:{...DEFAULTS.dayCaps};
   const s=n.sessions[13]||{s:'doing',u:1};n.sessions[13]={...s,s:s.s==='none'?'doing':s.s,t:!s.t||s.t==='時制'?'時制の基本':s.t};
   if(!touched(st)){firstPlan(n);return n}
   if(t>=EXAM)return n;
@@ -559,7 +559,8 @@ const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 const hm=m=>m<60?`${m}<small>分</small>`:`${Math.floor(m/60)}<small>時間</small>${m%60?`${m%60}<small>分</small>`:''}`;
 const hmText=m=>hm(m).replace(/<\/?small>/g,'');
-function streak(){const s=new Set(recs().filter(r=>r.min>0).map(r=>r.date));let d=today(),n=0;if(!s.has(d))d=addDays(d,-1);while(s.has(d)){n++;d=addDays(d,-1)}return n}
+function streak(){const s=new Set(recs().filter(r=>r.min>0).map(r=>r.date));let d=today(),n=0;const off=x=>x>=PLAN_FROM&&cap(S,x)===0; // 休む日は連続を切らない
+  if(!s.has(d))d=addDays(d,-1);while(s.has(d)||off(d)){if(s.has(d))n++;d=addDays(d,-1)}return n}
 function overall(){const a=S.tasks.filter(t=>!t.del&&t.status!=='dropped'),D=sum(a.filter(t=>t.status==='done'),t=>t.min),T=sum(a,t=>t.min);return pct(D,T)}
 function weakSkills(){return MEASURED.map(k=>({k,a:accuracy(S,k)})).filter(x=>x.a&&x.a.t>=5).sort((x,y)=>x.a.rate-y.a.rate)}
 
@@ -629,7 +630,7 @@ function vHome(){
   else if(left>0){
     const show=t<START?tasksOn(START):ts;
     h+=`<section class="card"><div class="row between"><h2>${t<START?`初日（${md(START)}）の予定`:'今日やること'}</h2>${T?`<strong class="num">達成率 ${pct(D,T)}%</strong>`:''}</div>${T?`<div class="meter" style="margin:6px 0 4px"><i style="width:${pct(D,T)}%"></i></div><p class="sub">${done.length}/${ts.length}件　予定${T}分</p>`:''}
-    ${show.length?show.map(x=>taskRow(x)).join(''):'<p class="none">今日の予定はありません。余裕があれば単語の復習リストへ。</p>'}
+    ${show.length?show.map(x=>taskRow(x)).join(''):cap(S,t)===0?'<p class="none">今日は勉強を休む日です。</p>':'<p class="none">今日の予定はありません。余裕があれば単語の復習リストへ。</p>'}
     ${ts.length&&done.length===ts.length?'<p class="notice ok" style="margin:12px 0 0">今日の予定はすべて終わりました。</p>':''}
     ${ts.length>done.length&&!od.length?'<button class="btn small mt-s" data-act="replan" data-v="tomorrow">今日の残りを別の日に回す</button>':''}</section>`;
   }
@@ -660,7 +661,7 @@ function vPlan(){
   ${ds.length?ds.map(d=>{
     const all=S.tasks.filter(x=>!x.del&&x.date===d),ts=tasksOn(d),dr=all.filter(x=>x.status==='dropped'),T=sum(ts,x=>x.min),R=sum(recs().filter(r=>r.date===d),r=>r.min),i=p.findIndex(x=>x.from===d);
     return `${i>=0||d===ds[0]&&planView!=='past'?`<h3 style="margin:18px 0 8px">${p[phaseOf(S,d)].name}<span class="sub">　${md(p[phaseOf(S,d)].from)}〜${md(p[phaseOf(S,d)].to)}</span></h3>`:''}
-    <section class="card day"><div class="row between"><h2>${fmt(d)}${d===t?' <span class="tag">今日</span>':''}</h2><button class="btn small" data-act="day-cap" data-v="${d}" aria-label="${fmt(d)}の学習できる時間を変更">${isSchool(S,d)?'登校日':'休み'} ${cap(S,d)}分</button></div><p class="sub">予定 ${T}分　実際 ${d>t?'—':R+'分'}</p>${ts.map(x=>taskRow(x,{edit:1})).join('')||'<p class="none">予定なし</p>'}
+    <section class="card day"><div class="row between"><h2>${fmt(d)}${d===t?' <span class="tag">今日</span>':''}</h2><button class="btn small" data-act="day-cap" data-v="${d}" aria-label="${fmt(d)}の学習できる時間を変更">${cap(S,d)===0?'勉強なし':`${isSchool(S,d)?'登校日':'登校なし'} ${cap(S,d)}分`}</button></div><p class="sub">予定 ${T}分　実際 ${d>t?'—':R+'分'}</p>${ts.map(x=>taskRow(x,{edit:1})).join('')||'<p class="none">予定なし</p>'}
     ${dr.length?`<details><summary>組み直した・見送った予定 ${dr.length}件</summary>${dr.map(x=>`<div class="row between" style="padding:6px 0"><span>${esc(x.range)}<br><span class="sub">${esc(x.why||'')}</span></span>${['new','review','redo','book','btest'].includes(x.kind)?'':`<button class="btn small" data-act="edit-task" data-id="${esc(x.id)}">戻す</button>`}</div>`).join('')}</details>`:''}</section>`}).join(''):'<p class="none card">表示する日がありません。</p>'}${planView==='all'||planView==='week'&&t<=EXAM&&diff(base,EXAM)<=6?`<section class="card day"><h2>${fmt(EXAM)}${t===EXAM?' <span class="tag">今日</span>':''}</h2><p><strong>一次試験 当日</strong></p><p class="sub">持ち物と集合時刻を確認し、苦手単語と作文の型だけを見直す。</p></section>`:''}
   <section class="card"><h2>計画の変更履歴</h2>${S.log.length?`<div class="list">${S.log.slice(-8).reverse().map(l=>`<div><span class="sub">${md(new Date(l.at+9*3600e3).toISOString().slice(0,10))}</span>　${esc(l.text)}</div>`).join('')}</div>`:'<p class="none">まだ変更はありません。</p>'}</section>`;
 }
@@ -967,7 +968,7 @@ const ACT={
   apply(){const p=proposal;closeSheet();if(p)commit(p.state,'計画を変更しました')},
   undo(){const u=ls.get(KEY_UNDO);$('#toast').hidden=true;if(!u)return;closeSheet();ls.del(KEY_UNDO);commit(migrate(sanitize(u.state)));toast('元に戻しました')},
   'plan-view'(b){planView=b.dataset.v;render()},
-  'day-cap'(b){const d=b.dataset.v;formCtx={d};sheet(`${fmt(d)}の学習時間`,`<form id="cf"><div class="f">この日は${chips('dt',[['school','登校日'],['off','登校しない日']],isSchool(S,d)?'school':'off')}</div>${numIn('v','学習できる時間（分）',cap(S,d))}<p class="sub mt-s">保存すると、これからの予定時間を組み直します。参考書の日程は、30分未満の日や遅れがあるときだけ動きます。</p><button class="btn main full mt">保存</button></form>`)},
+  'day-cap'(b){const d=b.dataset.v;formCtx={d};sheet(`${fmt(d)}の学習時間`,`<form id="cf"><div class="f">この日は${chips('dt',[['school','登校日'],['off','登校しない日']],isSchool(S,d)?'school':'off')}</div>${numIn('v','学習できる時間（分）',cap(S,d))}<p class="sub mt-s">0分にすると、勉強を休む日になります。保存すると、これからの予定時間を組み直します。参考書の日程は、30分未満の日や遅れがあるときだけ動きます。</p><button class="btn main full mt">保存</button></form>`)},
   'rec-new'(){recSheet()}, 'rec-edit'(b){const r=S.records.find(r=>r.id===b.dataset.id);recSheet({rec:r,task:r.task&&byId(r.task)})},
   'rec-del'(){const id=formCtx.rec.id;closeSheet();deleteRec(id)},
   chip(b){const w=b.parentNode,multi='multi'in w.dataset,on=b.getAttribute('aria-pressed')==='true';if(!multi)for(const c of w.children)c.setAttribute('aria-pressed','false');b.setAttribute('aria-pressed',String(multi?!on:true));
